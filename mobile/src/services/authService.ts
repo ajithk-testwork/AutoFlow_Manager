@@ -1,4 +1,5 @@
-import * as SecureStore from "expo-secure-store";
+
+import { storage } from "@/utils/storage";
 import { api } from "../api/client";
 
 const TOKEN_KEY = "autoflow_token";
@@ -22,8 +23,12 @@ export async function registerUser(input: RegisterInput) {
     const response = await api.post("/register", input);
     return response.data;
   } catch (error: any) {
+    console.log("REGISTER ERROR:", error.response?.data || error.message);
+
     throw new Error(
-      error.response?.data?.message || "Registration failed. Try again.",
+      error.response?.data?.message ||
+        error.message ||
+        "Registration failed. Try again."
     );
   }
 }
@@ -31,13 +36,25 @@ export async function registerUser(input: RegisterInput) {
 export async function loginUser(input: LoginInput) {
   try {
     const response = await api.post("/login", input);
-    const { token, tenant } = response.data;
 
-    if (!token) {
-      throw new Error("Login response-la token kidaikkala");
+    console.log("LOGIN STATUS:", response.status);
+    console.log("LOGIN RESPONSE:", response.data);
+
+    const token = response.data?.token;
+    const tenant = response.data?.tenant;
+
+    if (!token || typeof token !== "string") {
+      console.error("LOGIN TOKEN MISSING:", response.data);
+      throw new Error("Login response-la token kidaikkala.");
     }
 
-    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    await storage.setItem(TOKEN_KEY, token);
+
+    const savedToken = await storage.getItem(TOKEN_KEY);
+
+    if (!savedToken) {
+      throw new Error("Login token storage failed.");
+    }
 
     return {
       token,
@@ -50,22 +67,27 @@ export async function loginUser(input: LoginInput) {
       },
     };
   } catch (error: any) {
+    console.log(
+      "LOGIN ERROR:",
+      error.response?.data || error.message
+    );
+
     throw new Error(
       error.response?.data?.message ||
         error.message ||
-        "Login failed. Try again.",
+        "Login failed. Try again."
     );
   }
 }
 
 export async function getSavedToken() {
-  return SecureStore.getItemAsync(TOKEN_KEY);
+  return storage.getItem(TOKEN_KEY);
 }
 
 export async function logoutUser() {
   try {
     await api.post("/logout");
   } finally {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await storage.removeItem(TOKEN_KEY);
   }
 }

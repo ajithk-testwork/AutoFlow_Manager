@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 
 import { api } from "../../api/client";
 import AutoFlowFeedback from "@/components/AutoFlowFeedback";
@@ -239,9 +239,9 @@ export default function DashboardScreen() {
       try {
         const [savedServiceId, savedServiceName, savedMonth] =
           await Promise.all([
-            SecureStore.getItemAsync("autoflow_service_id"),
-            SecureStore.getItemAsync("autoflow_service_name"),
-            SecureStore.getItemAsync("autoflow_selected_month"),
+            storage.getItem("autoflow_service_id"),
+            storage.getItem("autoflow_service_name"),
+            storage.getItem("autoflow_selected_month"),
           ]);
 
         if (!savedServiceId) {
@@ -418,7 +418,7 @@ export default function DashboardScreen() {
     setMonthModalVisible(false);
 
     try {
-      await SecureStore.setItemAsync("autoflow_selected_month", month);
+      await 	storage.setItem("autoflow_selected_month", month);
     } catch (err) {
       console.log("Unable to save selected month:", err);
     }

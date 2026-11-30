@@ -23,26 +23,32 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState("");
 
   const [focusedField, setFocusedField] = useState<"email" | "password" | null>(
     null,
   );
 
   async function handleLogin() {
+    setLoginError("");
+
     if (!email.trim() || !password) {
-      Alert.alert("Missing details", "Email and password enter pannunga.");
+      setLoginError("Email and password enter pannunga.");
       return;
     }
 
     try {
       setLoading(true);
+
       await loginUser({
         email: email.trim().toLowerCase(),
         password,
       });
+
       router.replace("/services");
     } catch (error: any) {
-      Alert.alert("Login failed", error.message);
+      console.log("LOGIN SCREEN ERROR:", error.message);
+      setLoginError(error.message || "Login failed.");
     } finally {
       setLoading(false);
     }
@@ -192,6 +198,14 @@ export default function LoginScreen() {
                 />
               </Pressable>
             </View>
+
+            {loginError ? (
+              <View className="mb-4 rounded-xl bg-red-50 p-3">
+                <Text className="text-sm font-semibold text-red-700">
+                  {loginError}
+                </Text>
+              </View>
+            ) : null}
 
             {/* Login button */}
             <Pressable

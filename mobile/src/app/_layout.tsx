@@ -1,4 +1,5 @@
 import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from "expo-router";
+import "../global.css"
 
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useColorScheme } from "react-native";

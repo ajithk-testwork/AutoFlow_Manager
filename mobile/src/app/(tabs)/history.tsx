@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, router } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 import { api } from "../../api/client";
 import AutoFlowFeedback from "@/components/AutoFlowFeedback";
 
@@ -113,7 +113,7 @@ export default function HistoryScreen() {
     try {
       setError("");
 
-      const savedServiceId = await SecureStore.getItemAsync(
+      const savedServiceId = await 	storage.getItem(
         "autoflow_service_id",
       );
 
@@ -403,7 +403,7 @@ export default function HistoryScreen() {
   // Make a month the active one across the app, then jump to Payments.
   const openMonthInPayments = async (month: string) => {
     try {
-      await SecureStore.setItemAsync("autoflow_selected_month", month);
+      await 	storage.setItem("autoflow_selected_month", month);
     } catch (err) {
       console.log("Unable to save selected month:", err);
     }

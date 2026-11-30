@@ -18,7 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useFocusEffect, router } from "expo-router";
 
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 
 import { Feather } from "@expo/vector-icons";
 
@@ -542,11 +542,11 @@ export default function SettingsScreen() {
 
       const [storedServiceId, storedServiceName, storedMonth] =
         await Promise.all([
-          SecureStore.getItemAsync("autoflow_service_id"),
+          storage.getItem("autoflow_service_id"),
 
-          SecureStore.getItemAsync("autoflow_service_name"),
+          storage.getItem("autoflow_service_name"),
 
-          SecureStore.getItemAsync("autoflow_selected_month"),
+          storage.getItem("autoflow_selected_month"),
         ]);
 
       if (!storedServiceId) {
@@ -810,13 +810,13 @@ export default function SettingsScreen() {
 
         onPress: async () => {
           try {
-            await SecureStore.deleteItemAsync("autoflow_token");
+            await 	storage.removeItem("autoflow_token");
 
-            await SecureStore.deleteItemAsync("autoflow_service_id");
+            await 	storage.removeItem("autoflow_service_id");
 
-            await SecureStore.deleteItemAsync("autoflow_service_name");
+            await 	storage.removeItem("autoflow_service_name");
 
-            await SecureStore.deleteItemAsync("autoflow_selected_month");
+            await 	storage.removeItem("autoflow_selected_month");
 
             router.replace("/login");
           } catch {
@@ -829,15 +829,15 @@ export default function SettingsScreen() {
 
   /* ───────────────────────── Loading ───────────────────────── */
 
-if (loading) {
-  return (
-    <AutoFlowFeedback
-      mode="loading"
-      title="Loading payments"
-      message="Fetching your customer payments. Please wait..."
-    />
-  );
-}
+  if (loading) {
+    return (
+      <AutoFlowFeedback
+        mode="loading"
+        title="Loading payments"
+        message="Fetching your customer payments. Please wait..."
+      />
+    );
+  }
 
   const activeConfig = TEMPLATE_TABS.find((tab) => tab.key === activeTab)!;
 

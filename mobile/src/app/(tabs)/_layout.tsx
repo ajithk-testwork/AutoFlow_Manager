@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 
 import AppTabs from "@/components/app-tabs";
 
@@ -12,7 +12,8 @@ export default function TabsLayout() {
   useEffect(() => {
     let mounted = true;
 
-    SecureStore.getItemAsync("autoflow_token")
+    storage
+      .getItem("autoflow_token")
       .then((token) => {
         if (mounted) {
           setAuthenticated(Boolean(token));

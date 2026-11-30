@@ -17,7 +17,7 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 
 import {
   DailyAttendanceItem,
@@ -84,7 +84,7 @@ export default function EmployeeAttendanceScreen() {
 
         setError("");
 
-        const savedServiceId = await SecureStore.getItemAsync(
+        const savedServiceId = await storage.getItem(
           "autoflow_service_id",
         );
 

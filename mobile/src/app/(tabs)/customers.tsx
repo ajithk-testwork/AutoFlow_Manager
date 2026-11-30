@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 
 import { api } from "../../api/client";
@@ -152,8 +152,8 @@ export default function CustomersScreen() {
       setError("");
 
       const [savedServiceId, savedMonth] = await Promise.all([
-        SecureStore.getItemAsync("autoflow_service_id"),
-        SecureStore.getItemAsync("autoflow_selected_month"),
+        	storage.getItem("autoflow_service_id"),
+        	storage.getItem("autoflow_selected_month"),
       ]);
 
       if (!savedServiceId) {
@@ -450,7 +450,7 @@ export default function CustomersScreen() {
     try {
       setSendingWelcomeId(customer._id);
 
-      const savedServiceId = await SecureStore.getItemAsync(
+      const savedServiceId = await 	storage.getItem(
         "autoflow_service_id",
       );
 
@@ -567,7 +567,7 @@ export default function CustomersScreen() {
   /* ── Switch back to the current month ── */
   const switchToCurrentMonth = async () => {
     try {
-      await SecureStore.setItemAsync(
+      await 	storage.setItem(
         "autoflow_selected_month",
         getCurrentMonth(),
       );

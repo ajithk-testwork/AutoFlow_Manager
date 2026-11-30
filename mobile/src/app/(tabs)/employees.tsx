@@ -17,7 +17,7 @@ import { useRouter } from "expo-router";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 
 import {
   Employee,
@@ -126,7 +126,7 @@ export default function EmployeesScreen() {
     try {
       setError("");
 
-      const savedServiceId = await SecureStore.getItemAsync(
+      const savedServiceId = await 	storage.getItem(
         "autoflow_service_id",
       );
 
@@ -284,7 +284,9 @@ export default function EmployeesScreen() {
         // Update API uses the employee MongoDB _id in the URL.
         // Do NOT send serviceId in the update body.
         if (!editingEmployee._id) {
-          throw new Error("Employee ID not found. Please close and reopen Edit.");
+          throw new Error(
+            "Employee ID not found. Please close and reopen Edit.",
+          );
         }
 
         await updateEmployee(editingEmployee._id, {
@@ -704,7 +706,6 @@ export default function EmployeesScreen() {
                     display={Platform.OS === "ios" ? "spinner" : "default"}
                     themeVariant="light"
                     textColor="#0F172A"
-                    maximumDate={new Date()}
                     onChange={handleDateChange}
                   />
 

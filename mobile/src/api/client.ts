@@ -1,5 +1,5 @@
 import axios from "axios";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 
 export const API_BASE_URL = "https://autoflow-manager.onrender.com/api";
 
@@ -12,7 +12,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
-  const token = await SecureStore.getItemAsync("autoflow_token");
+  const token = await storage.getItem("autoflow_token");
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

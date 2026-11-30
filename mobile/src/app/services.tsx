@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
-import * as SecureStore from "expo-secure-store";
+import { storage } from "@/utils/storage";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { api } from "../api/client";
@@ -186,7 +186,9 @@ export default function ServicesScreen() {
   const [descriptionInput, setDescriptionInput] = useState("");
   const [serviceFormError, setServiceFormError] = useState("");
   const [serviceSaving, setServiceSaving] = useState(false);
-  const [deletingServiceId, setDeletingServiceId] = useState<string | null>(null);
+  const [deletingServiceId, setDeletingServiceId] = useState<string | null>(
+    null,
+  );
 
   const fetchServices = useCallback(async () => {
     try {
@@ -203,9 +205,7 @@ export default function ServicesScreen() {
         return;
       }
 
-      const savedServiceId = await SecureStore.getItemAsync(
-        "autoflow_service_id",
-      );
+      const savedServiceId = await storage.getItem(key)("autoflow_service_id");
 
       const savedServiceExists = serviceList.some(
         (service) => service.id === savedServiceId,
@@ -223,7 +223,7 @@ export default function ServicesScreen() {
       console.log("Fetch services error:", err?.response?.data || err.message);
 
       if (err?.response?.status === 401 || err?.response?.status === 403) {
-        await SecureStore.deleteItemAsync("autoflow_token");
+        await storage.removeItem(key)("autoflow_token");
         router.replace("/login");
         return;
       }
@@ -314,12 +314,14 @@ export default function ServicesScreen() {
       await fetchServices();
 
       if (editingService && selectedService === editingService.id) {
-        await SecureStore.setItemAsync("autoflow_service_name", cleanName);
+        await storage.setItem("autoflow_service_name", cleanName);
       }
 
       Alert.alert(
         "Success",
-        editingService ? "Service updated successfully." : "Service created successfully.",
+        editingService
+          ? "Service updated successfully."
+          : "Service created successfully.",
       );
     } catch (err: any) {
       console.log("Save service error:", err?.response?.data || err?.message);
@@ -354,19 +356,26 @@ export default function ServicesScreen() {
                 setLastUsedId(null);
               }
 
-              const savedId = await SecureStore.getItemAsync("autoflow_service_id");
+              const savedId = await storage.getItem("autoflow_service_id");
               if (savedId === service.id) {
-                await SecureStore.deleteItemAsync("autoflow_service_id");
-                await SecureStore.deleteItemAsync("autoflow_service_name");
+                await storage.removeItem("autoflow_service_id");
+                await storage.removeItem("autoflow_service_name");
               }
 
               await fetchServices();
-              Alert.alert("Deleted", "Service was removed from active services.");
+              Alert.alert(
+                "Deleted",
+                "Service was removed from active services.",
+              );
             } catch (err: any) {
-              console.log("Delete service error:", err?.response?.data || err?.message);
+              console.log(
+                "Delete service error:",
+                err?.response?.data || err?.message,
+              );
               Alert.alert(
                 "Delete failed",
-                err?.response?.data?.message || "Unable to delete service. Please try again.",
+                err?.response?.data?.message ||
+                  "Unable to delete service. Please try again.",
               );
             } finally {
               setDeletingServiceId(null);
@@ -390,8 +399,8 @@ export default function ServicesScreen() {
     try {
       setSaving(true);
 
-      await SecureStore.setItemAsync("autoflow_service_id", selected.id);
-      await SecureStore.setItemAsync("autoflow_service_name", selected.name);
+      await storage.setItem("autoflow_service_id", selected.id);
+      await storage.setItem("autoflow_service_name", selected.name);
 
       router.replace("/(tabs)");
     } catch (err: any) {
@@ -411,9 +420,9 @@ export default function ServicesScreen() {
         text: "Log out",
         style: "destructive",
         onPress: async () => {
-          await SecureStore.deleteItemAsync("autoflow_token");
-          await SecureStore.deleteItemAsync("autoflow_service_id");
-          await SecureStore.deleteItemAsync("autoflow_service_name");
+          await storage.removeItem("autoflow_token");
+          await storage.removeItem("autoflow_service_id");
+          await storage.removeItem("autoflow_service_name");
           router.replace("/login");
         },
       },
@@ -424,15 +433,15 @@ export default function ServicesScreen() {
 
   /* ───────────────────────── Loading ───────────────────────── */
 
-if (loading) {
-  return (
-    <AutoFlowFeedback
-      mode="loading"
-      title="Loading dashboard"
-      message="Preparing your dashboard. Please wait..."
-    />
-  );
-}
+  if (loading) {
+    return (
+      <AutoFlowFeedback
+        mode="loading"
+        title="Loading dashboard"
+        message="Preparing your dashboard. Please wait..."
+      />
+    );
+  }
 
   /* ───────────────────────────── Render ───────────────────────────── */
 
@@ -507,16 +516,21 @@ if (loading) {
                 Simple services. Smarter payments.
               </Text>
               <Text className="mt-2 max-w-[300px] text-xs leading-5 text-white/85">
-                Organise monthly plans, track collections and manage every customer in one place.
+                Organise monthly plans, track collections and manage every
+                customer in one place.
               </Text>
               <View className="mt-4 flex-row flex-wrap gap-2">
                 <View className="flex-row items-center rounded-full bg-white/15 px-3 py-2">
                   <Feather name="calendar" size={12} color="#FFFFFF" />
-                  <Text className="ml-2 text-[10px] font-semibold text-white">Monthly billing</Text>
+                  <Text className="ml-2 text-[10px] font-semibold text-white">
+                    Monthly billing
+                  </Text>
                 </View>
                 <View className="flex-row items-center rounded-full bg-white/15 px-3 py-2">
                   <Feather name="credit-card" size={12} color="#FFFFFF" />
-                  <Text className="ml-2 text-[10px] font-semibold text-white">Payment tracking</Text>
+                  <Text className="ml-2 text-[10px] font-semibold text-white">
+                    Payment tracking
+                  </Text>
                 </View>
               </View>
             </View>
@@ -540,7 +554,8 @@ if (loading) {
             <View>
               <Text className="font-bold text-slate-800">Your services</Text>
               <Text className="mt-1 text-xs text-slate-400">
-                {services.length} {services.length === 1 ? "service" : "services"}
+                {services.length}{" "}
+                {services.length === 1 ? "service" : "services"}
               </Text>
             </View>
             <Pressable
@@ -548,7 +563,9 @@ if (loading) {
               className="flex-row items-center rounded-xl bg-blue-600 px-4 py-2.5"
             >
               <Feather name="plus" size={16} color="#FFFFFF" />
-              <Text className="ml-2 text-sm font-bold text-white">Add service</Text>
+              <Text className="ml-2 text-sm font-bold text-white">
+                Add service
+              </Text>
             </Pressable>
           </View>
         )}
@@ -586,7 +603,8 @@ if (loading) {
               No services yet
             </Text>
             <Text className="mt-2 text-center text-sm leading-6 text-slate-500">
-              You don’t have any active services yet. Create your first service to start managing customers and billing.
+              You don’t have any active services yet. Create your first service
+              to start managing customers and billing.
             </Text>
             <Pressable
               onPress={openCreateService}
@@ -596,7 +614,9 @@ if (loading) {
               <Text className="ml-2 font-bold text-white">Create service</Text>
             </Pressable>
             <Pressable onPress={handleRefresh} className="mt-3 py-2">
-              <Text className="text-xs font-semibold text-slate-500">Refresh services</Text>
+              <Text className="text-xs font-semibold text-slate-500">
+                Refresh services
+              </Text>
             </Pressable>
           </View>
         ) : (
@@ -608,91 +628,96 @@ if (loading) {
 
               return (
                 <View key={service.id} className="mb-1">
-                <Pressable
-                  onPress={() => setSelectedService(service.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
-                  className={`rounded-3xl border-2 p-4 ${
-                    isSelected
-                      ? "border-blue-600 bg-blue-50"
-                      : "border-slate-100 bg-white"
-                  }`}
-                >
-                  <View className="flex-row items-center">
-                    <View
-                      className={`h-14 w-14 items-center justify-center rounded-2xl ${
-                        isSelected ? "bg-blue-600" : "bg-slate-100"
-                      }`}
-                    >
-                      <Feather
-                        name={iconName}
-                        size={24}
-                        color={isSelected ? "#FFFFFF" : "#475569"}
-                      />
-                    </View>
+                  <Pressable
+                    onPress={() => setSelectedService(service.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    className={`rounded-3xl border-2 p-4 ${
+                      isSelected
+                        ? "border-blue-600 bg-blue-50"
+                        : "border-slate-100 bg-white"
+                    }`}
+                  >
+                    <View className="flex-row items-center">
+                      <View
+                        className={`h-14 w-14 items-center justify-center rounded-2xl ${
+                          isSelected ? "bg-blue-600" : "bg-slate-100"
+                        }`}
+                      >
+                        <Feather
+                          name={iconName}
+                          size={24}
+                          color={isSelected ? "#FFFFFF" : "#475569"}
+                        />
+                      </View>
 
-                    <View className="ml-4 flex-1">
-                      <View className="flex-row flex-wrap items-center">
+                      <View className="ml-4 flex-1">
+                        <View className="flex-row flex-wrap items-center">
+                          <Text
+                            className="mr-2 text-base font-bold text-slate-900"
+                            numberOfLines={1}
+                          >
+                            {service.name}
+                          </Text>
+                          {isLastUsed && (
+                            <View className="rounded-full bg-green-100 px-2 py-0.5">
+                              <Text className="text-[10px] font-bold text-green-700">
+                                Last used
+                              </Text>
+                            </View>
+                          )}
+                        </View>
                         <Text
-                          className="mr-2 text-base font-bold text-slate-900"
-                          numberOfLines={1}
+                          numberOfLines={2}
+                          className="mt-1 text-xs leading-5 text-slate-500"
                         >
-                          {service.name}
+                          {service.description}
                         </Text>
-                        {isLastUsed && (
-                          <View className="rounded-full bg-green-100 px-2 py-0.5">
-                            <Text className="text-[10px] font-bold text-green-700">
-                              Last used
-                            </Text>
-                          </View>
+                        <Text className="mt-1 text-xs font-bold text-blue-700">
+                          Monthly price: ₹
+                          {service.monthlyPrice.toLocaleString("en-IN")}
+                        </Text>
+                      </View>
+
+                      <View
+                        className={`ml-2 h-6 w-6 items-center justify-center rounded-full border-2 ${
+                          isSelected
+                            ? "border-blue-600 bg-blue-600"
+                            : "border-slate-300 bg-white"
+                        }`}
+                      >
+                        {isSelected && (
+                          <Feather name="check" size={13} color="#FFFFFF" />
                         )}
                       </View>
-                      <Text
-                        numberOfLines={2}
-                        className="mt-1 text-xs leading-5 text-slate-500"
-                      >
-                        {service.description}
-                      </Text>
-                      <Text className="mt-1 text-xs font-bold text-blue-700">
-                        Monthly price: ₹{service.monthlyPrice.toLocaleString("en-IN")}
-                      </Text>
                     </View>
-
-                    <View
-                      className={`ml-2 h-6 w-6 items-center justify-center rounded-full border-2 ${
-                        isSelected
-                          ? "border-blue-600 bg-blue-600"
-                          : "border-slate-300 bg-white"
-                      }`}
+                  </Pressable>
+                  <View className="mt-2 flex-row justify-end gap-2">
+                    <Pressable
+                      onPress={() => openEditService(service)}
+                      disabled={deletingServiceId === service.id}
+                      className="flex-row items-center rounded-xl border border-blue-100 bg-white px-4 py-2"
                     >
-                      {isSelected && (
-                        <Feather name="check" size={13} color="#FFFFFF" />
+                      <Feather name="edit-2" size={14} color="#2563EB" />
+                      <Text className="ml-2 text-xs font-bold text-blue-700">
+                        Edit
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => confirmDeleteService(service)}
+                      disabled={deletingServiceId === service.id}
+                      className="flex-row items-center rounded-xl border border-red-100 bg-white px-4 py-2"
+                    >
+                      {deletingServiceId === service.id ? (
+                        <ActivityIndicator size="small" color="#DC2626" />
+                      ) : (
+                        <Feather name="trash-2" size={14} color="#DC2626" />
                       )}
-                    </View>
+                      <Text className="ml-2 text-xs font-bold text-red-600">
+                        Delete
+                      </Text>
+                    </Pressable>
                   </View>
-                </Pressable>
-                <View className="mt-2 flex-row justify-end gap-2">
-                  <Pressable
-                    onPress={() => openEditService(service)}
-                    disabled={deletingServiceId === service.id}
-                    className="flex-row items-center rounded-xl border border-blue-100 bg-white px-4 py-2"
-                  >
-                    <Feather name="edit-2" size={14} color="#2563EB" />
-                    <Text className="ml-2 text-xs font-bold text-blue-700">Edit</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => confirmDeleteService(service)}
-                    disabled={deletingServiceId === service.id}
-                    className="flex-row items-center rounded-xl border border-red-100 bg-white px-4 py-2"
-                  >
-                    {deletingServiceId === service.id ? (
-                      <ActivityIndicator size="small" color="#DC2626" />
-                    ) : (
-                      <Feather name="trash-2" size={14} color="#DC2626" />
-                    )}
-                    <Text className="ml-2 text-xs font-bold text-red-600">Delete</Text>
-                  </Pressable>
-                </View>
                 </View>
               );
             })}
@@ -751,7 +776,9 @@ if (loading) {
               </Pressable>
             </View>
 
-            <Text className="mb-2 text-sm font-semibold text-slate-700">Service name *</Text>
+            <Text className="mb-2 text-sm font-semibold text-slate-700">
+              Service name *
+            </Text>
             <TextInput
               value={serviceNameInput}
               onChangeText={setServiceNameInput}
@@ -762,7 +789,9 @@ if (loading) {
               maxLength={80}
             />
 
-            <Text className="mb-2 mt-4 text-sm font-semibold text-slate-700">Monthly price (₹) *</Text>
+            <Text className="mb-2 mt-4 text-sm font-semibold text-slate-700">
+              Monthly price (₹) *
+            </Text>
             <TextInput
               value={monthlyPriceInput}
               onChangeText={setMonthlyPriceInput}
@@ -773,7 +802,9 @@ if (loading) {
               placeholderTextColor="#94A3B8"
             />
 
-            <Text className="mb-2 mt-4 text-sm font-semibold text-slate-700">Description</Text>
+            <Text className="mb-2 mt-4 text-sm font-semibold text-slate-700">
+              Description
+            </Text>
             <TextInput
               value={descriptionInput}
               onChangeText={setDescriptionInput}
@@ -789,7 +820,9 @@ if (loading) {
 
             {serviceFormError ? (
               <View className="mt-3 rounded-xl bg-red-50 px-3 py-2.5">
-                <Text className="text-xs font-semibold text-red-600">{serviceFormError}</Text>
+                <Text className="text-xs font-semibold text-red-600">
+                  {serviceFormError}
+                </Text>
               </View>
             ) : null}
 
