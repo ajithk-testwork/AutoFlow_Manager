@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const employeePayrollSchema = new mongoose.Schema(
@@ -51,6 +50,19 @@ const employeePayrollSchema = new mongoose.Schema(
       default: 0,
     },
 
+    absentDetails: [
+      {
+        date: {
+          type: String,
+          required: true,
+        },
+        reason: {
+          type: String,
+          default: "",
+        },
+      },
+    ],
+
     weeklyOffDays: {
       type: Number,
       default: 0,
@@ -79,7 +91,7 @@ const employeePayrollSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 employeePayrollSchema.index(
@@ -91,7 +103,7 @@ employeePayrollSchema.index(
   },
   {
     unique: true,
-  }
+  },
 );
 
 const EmployeePayroll =

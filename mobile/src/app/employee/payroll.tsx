@@ -1,0 +1,569 @@
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { useFocusEffect, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+
+import {
+  EmployeePayrollItem,
+  fetchMonthlyPayroll,
+  generateMonthlyPayroll,
+  markEmployeePayrollPaid,
+} from "@/services/employeeService";
+
+const currentMonth = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const monthToDate = (month: string) => {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(year, monthNumber - 1, 1);
+};
+
+const dateToMonth = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
+const formatMonth = (month: string) =>
+  monthToDate(month).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+
+const money = (value: number) =>
+  `₹${Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+export default function EmployeePayrollScreen() {
+  const router = useRouter();
+
+  const [serviceId, setServiceId] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth());
+
+  const [payrolls, setPayrolls] = useState<EmployeePayrollItem[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [payingId, setPayingId] = useState("");
+
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
+
+  const loadPayroll = useCallback(async (month: string, showLoader = false) => {
+    try {
+      if (showLoader) setLoading(true);
+
+      const savedServiceId = await SecureStore.getItemAsync(
+        "autoflow_service_id",
+      );
+
+      if (!savedServiceId) {
+        throw new Error("Please select a service first.");
+      }
+
+      setServiceId(savedServiceId);
+
+      const response = await fetchMonthlyPayroll(savedServiceId, month);
+
+      setPayrolls(response.payrolls || []);
+    } catch (error: any) {
+      console.log(
+        "Payroll loading error:",
+        error.response?.data || error.message,
+      );
+
+      Alert.alert(
+        "Payroll Error",
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to load payroll.",
+      );
+    } finally {
+      if (showLoader) setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadPayroll(selectedMonth, true);
+    }, [loadPayroll, selectedMonth]),
+  );
+
+  const handleGeneratePayroll = () => {
+    if (!serviceId) return;
+
+    Alert.alert(
+      "Generate Payroll",
+      `Generate payroll for ${formatMonth(selectedMonth)}? Pending payrolls will be recalculated using the latest attendance. Already paid payrolls will remain unchanged.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Generate",
+          onPress: async () => {
+            try {
+              setGenerating(true);
+
+              await generateMonthlyPayroll(serviceId, selectedMonth);
+
+              await loadPayroll(selectedMonth);
+
+              Alert.alert("Success", "Payroll generated successfully.");
+            } catch (error: any) {
+              Alert.alert(
+                "Payroll Error",
+                error.response?.data?.message || "Unable to generate payroll.",
+              );
+            } finally {
+              setGenerating(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleMarkPaid = (item: EmployeePayrollItem) => {
+    const payrollId = item.payroll._id;
+
+    if (!payrollId || !item.isGenerated) {
+      Alert.alert(
+        "Generate Payroll First",
+        "Please generate payroll before marking salary as paid.",
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Confirm Salary Payment",
+      `Mark ${money(item.payroll.finalSalary)} as paid for ${item.employee.name}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Mark Paid",
+          onPress: async () => {
+            try {
+              setPayingId(payrollId);
+
+              await markEmployeePayrollPaid(payrollId);
+
+              await loadPayroll(selectedMonth);
+
+              Alert.alert("Success", "Salary marked as paid.");
+            } catch (error: any) {
+              Alert.alert(
+                "Payment Error",
+                error.response?.data?.message ||
+                  "Unable to mark salary as paid.",
+              );
+            } finally {
+              setPayingId("");
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadPayroll(selectedMonth);
+    setRefreshing(false);
+  };
+
+  const totalSalary = payrolls.reduce(
+    (sum, item) => sum + Number(item.payroll.monthlySalarySnapshot || 0),
+    0,
+  );
+
+  const totalDeduction = payrolls.reduce(
+    (sum, item) => sum + Number(item.payroll.totalDeduction || 0),
+    0,
+  );
+
+  const totalPayable = payrolls.reduce(
+    (sum, item) => sum + Number(item.payroll.finalSalary || 0),
+    0,
+  );
+
+  const generatedCount = payrolls.filter((item) => item.isGenerated).length;
+
+  const paidCount = payrolls.filter(
+    (item) => item.payroll.status === "Paid",
+  ).length;
+
+  const handleMonthChange = (event: any, date?: Date) => {
+    if (event.type === "dismissed") {
+      setShowMonthPicker(false);
+      return;
+    }
+
+    if (date) {
+      setSelectedMonth(dateToMonth(date));
+    }
+
+    if (event.type === "set") {
+      setShowMonthPicker(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center bg-slate-50">
+        <ActivityIndicator size="large" color="#2563EB" />
+        <Text className="mt-3 text-slate-500">Loading payroll...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView className="flex-1 bg-slate-50" edges={["top"]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+        }
+      >
+        <View className="px-5 pb-10 pt-5">
+          {/* Header */}
+
+          <View className="flex-row items-center">
+            <Pressable
+              onPress={() => router.back()}
+              className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-white"
+            >
+              <Text className="text-xl text-slate-700">‹</Text>
+            </Pressable>
+
+            <View className="flex-1">
+              <Text className="text-2xl font-extrabold text-slate-900">
+                Employee Payroll
+              </Text>
+              <Text className="mt-1 text-sm text-slate-500">
+                Monthly salary and payment tracking
+              </Text>
+            </View>
+          </View>
+
+          {/* Month selector */}
+
+          <Text className="mb-2 mt-6 text-sm font-bold text-slate-700">
+            Select Month
+          </Text>
+
+          <Pressable
+            onPress={() => setShowMonthPicker(true)}
+            className="flex-row items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-4"
+          >
+            <Text className="font-bold text-slate-900">
+              {formatMonth(selectedMonth)}
+            </Text>
+            <Text className="text-xl">📅</Text>
+          </Pressable>
+
+          {showMonthPicker && (
+            <View className="mt-3 rounded-2xl bg-white p-3">
+              <DateTimePicker
+                value={monthToDate(selectedMonth)}
+                mode="date"
+                display={"spinner"}
+                themeVariant="light"
+                textColor="#0F172A"
+                onChange={handleMonthChange}
+              />
+
+              <Pressable
+                onPress={() => setShowMonthPicker(false)}
+                className="rounded-xl bg-blue-600 py-3"
+              >
+                <Text className="text-center font-bold text-white">Done</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {/* Summary */}
+
+          <View className="mt-5 rounded-2xl bg-white p-4">
+            <Text className="text-sm text-slate-500">Total Monthly Salary</Text>
+            <Text className="mt-1 text-2xl font-extrabold text-slate-900">
+              {money(totalSalary)}
+            </Text>
+
+            <View className="my-4 h-px bg-slate-100" />
+
+            <View className="flex-row justify-between">
+              <View>
+                <Text className="text-xs text-slate-500">Deduction</Text>
+                <Text className="mt-1 font-bold text-red-600">
+                  {money(totalDeduction)}
+                </Text>
+              </View>
+
+              <View>
+                <Text className="text-xs text-slate-500">Final Payable</Text>
+                <Text className="mt-1 font-extrabold text-green-700">
+                  {money(totalPayable)}
+                </Text>
+              </View>
+            </View>
+
+            <View className="my-4 h-px bg-slate-100" />
+
+            <View className="flex-row justify-between">
+              <Text className="text-xs text-slate-500">
+                Generated: {generatedCount}/{payrolls.length}
+              </Text>
+              <Text className="text-xs font-bold text-green-700">
+                Paid: {paidCount}
+              </Text>
+            </View>
+          </View>
+
+          {/* Generate button */}
+
+          <Pressable
+            onPress={handleGeneratePayroll}
+            disabled={generating || payrolls.length === 0}
+            className={`mt-5 items-center rounded-xl py-4 ${
+              generating || payrolls.length === 0
+                ? "bg-blue-300"
+                : "bg-blue-600"
+            }`}
+          >
+            {generating ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text className="font-extrabold text-white">
+                Generate / Refresh Payroll
+              </Text>
+            )}
+          </Pressable>
+
+          <Text className="mt-2 text-xs leading-5 text-slate-500">
+            Generate payroll after completing attendance. Pending payrolls will
+            be recalculated. Paid payrolls are preserved.
+          </Text>
+
+          {/* Employee payroll list */}
+
+          <View className="mb-3 mt-7 flex-row items-center justify-between">
+            <Text className="text-lg font-extrabold text-slate-900">
+              Employee Salary List
+            </Text>
+            <Text className="text-xs text-slate-500">
+              {payrolls.length} employees
+            </Text>
+          </View>
+
+          {payrolls.length === 0 ? (
+            <View className="items-center rounded-2xl bg-white p-8">
+              <Text className="text-4xl">💰</Text>
+              <Text className="mt-3 font-bold text-slate-800">
+                No employees found
+              </Text>
+              <Text className="mt-1 text-center text-sm text-slate-500">
+                Active employees who joined by this month can appear here.
+              </Text>
+            </View>
+          ) : (
+            payrolls.map((item) => {
+              const payroll = item.payroll;
+              const isPaid = payroll.status === "Paid";
+              const isPaying = payingId === payroll._id;
+
+              return (
+                <View
+                  key={item.employee._id}
+                  className="mb-4 rounded-2xl border border-slate-100 bg-white p-4"
+                >
+                  {/* Employee */}
+
+                  <View className="flex-row items-center">
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-blue-50">
+                      <Text className="font-extrabold text-blue-700">
+                        {item.employee.name.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+
+                    <View className="ml-3 flex-1">
+                      <Text className="font-extrabold text-slate-900">
+                        {item.employee.name}
+                      </Text>
+                      <Text className="mt-1 text-xs text-slate-500">
+                        {item.employee.phone || "No phone number"}
+                      </Text>
+                    </View>
+
+                    <View
+                      className={`rounded-full px-3 py-1 ${
+                        isPaid
+                          ? "bg-green-50"
+                          : item.isGenerated
+                            ? "bg-amber-50"
+                            : "bg-slate-100"
+                      }`}
+                    >
+                      <Text
+                        className={`text-xs font-bold ${
+                          isPaid
+                            ? "text-green-700"
+                            : item.isGenerated
+                              ? "text-amber-700"
+                              : "text-slate-600"
+                        }`}
+                      >
+                        {isPaid
+                          ? "Paid"
+                          : item.isGenerated
+                            ? "Pending"
+                            : "Preview"}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Salary */}
+
+                  <View className="mt-4 rounded-xl bg-slate-50 p-3">
+                    <View className="flex-row justify-between">
+                      <Text className="text-sm text-slate-500">
+                        Monthly Salary
+                      </Text>
+                      <Text className="font-semibold text-slate-800">
+                        {money(payroll.monthlySalarySnapshot)}
+                      </Text>
+                    </View>
+
+                    <View className="mt-3 flex-row justify-between">
+                      <Text className="text-sm text-slate-500">
+                        Daily Salary
+                      </Text>
+                      <Text className="font-semibold text-slate-800">
+                        {money(payroll.dailySalary)}
+                      </Text>
+                    </View>
+
+                    <View className="mt-3 flex-row justify-between">
+                      <Text className="text-sm text-green-700">
+                        Present Days
+                      </Text>
+                      <Text className="font-bold text-green-700">
+                        {payroll.presentDays}
+                      </Text>
+                    </View>
+
+                    <View className="mt-3 flex-row justify-between">
+                      <Text className="text-sm text-red-600">Absent Days</Text>
+                      <Text className="font-bold text-red-600">
+                        {payroll.absentDays}
+                      </Text>
+
+                      {payroll.absentDetails?.length ? (
+                        <View className="mt-4 rounded-xl bg-red-50 p-3">
+                          <Text className="mb-3 font-bold text-red-700">
+                            Leave History
+                          </Text>
+
+                          {payroll.absentDetails.map((leave, index) => (
+                            <View
+                              key={`${leave.date}-${index}`}
+                              className="mb-3 border-b border-red-100 pb-3"
+                            >
+                              <Text className="font-semibold text-slate-800">
+                                {new Date(
+                                  `${leave.date}T00:00:00`,
+                                ).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "long",
+                                  year: "numeric",
+                                })}
+                              </Text>
+
+                              <Text className="mt-1 text-sm text-red-700">
+                                Reason: {leave.reason || "No reason provided"}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <View className="mt-3 flex-row justify-between">
+                      <Text className="text-sm text-slate-500">Weekly Off</Text>
+                      <Text className="font-semibold text-slate-700">
+                        {payroll.weeklyOffDays}
+                      </Text>
+                    </View>
+
+                    <View className="my-3 h-px bg-slate-200" />
+
+                    <View className="flex-row justify-between">
+                      <Text className="text-sm text-red-600">
+                        Total Deduction
+                      </Text>
+                      <Text className="font-bold text-red-600">
+                        − {money(payroll.totalDeduction)}
+                      </Text>
+                    </View>
+
+                    <View className="mt-3 flex-row items-center justify-between">
+                      <Text className="font-bold text-slate-900">
+                        Final Salary
+                      </Text>
+                      <Text className="text-xl font-extrabold text-green-700">
+                        {money(payroll.finalSalary)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Paid button */}
+
+                  {isPaid ? (
+                    <View className="mt-4 rounded-xl bg-green-50 p-3">
+                      <Text className="text-center text-sm font-bold text-green-700">
+                        ✓ Salary Paid
+                      </Text>
+
+                      {payroll.paidAt ? (
+                        <Text className="mt-1 text-center text-xs text-green-600">
+                          {new Date(payroll.paidAt).toLocaleDateString("en-IN")}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : item.isGenerated ? (
+                    <Pressable
+                      onPress={() => handleMarkPaid(item)}
+                      disabled={isPaying}
+                      className="mt-4 items-center rounded-xl bg-green-600 py-3"
+                    >
+                      {isPaying ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                      ) : (
+                        <Text className="font-extrabold text-white">
+                          Mark Salary as Paid
+                        </Text>
+                      )}
+                    </Pressable>
+                  ) : (
+                    <Text className="mt-3 text-center text-xs text-slate-500">
+                      Generate payroll to enable payment.
+                    </Text>
+                  )}
+                </View>
+              );
+            })
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

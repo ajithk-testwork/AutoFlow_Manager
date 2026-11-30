@@ -76,6 +76,7 @@ const calculatePayroll = async ({
   let absentDays = 0;
   let weeklyOffDays = 0;
   let eligibleDays = 0;
+  const absentDetails = [];
 
   const firstDate =
     employee.joiningDate > startDate ? employee.joiningDate : startDate;
@@ -95,12 +96,16 @@ const calculatePayroll = async ({
     const record = attendanceMap.get(date);
 
     // No record means default Present.
-    if (record?.status === "Absent") {
-      absentDays++;
-    } else {
-      presentDays++;
-    }
-  }
+   if (record?.status === "Absent") {
+  absentDays++;
+
+  absentDetails.push({
+    date,
+    reason: record.note || "No reason provided",
+  });
+} else {
+  presentDays++;
+}
 
   const totalDeduction = Number((dailySalary * absentDays).toFixed(2));
 
@@ -108,21 +113,22 @@ const calculatePayroll = async ({
     Math.max(0, employee.monthlySalary - totalDeduction).toFixed(2),
   );
 
-  return {
-    tenantId,
-    serviceId,
-    employeeId: employee._id,
-    month,
-    monthlySalarySnapshot: employee.monthlySalary,
-    daysInMonth,
-    dailySalary: Number(dailySalary.toFixed(2)),
-    presentDays,
-    absentDays,
-    weeklyOffDays,
-    totalDeduction,
-    finalSalary,
-    eligibleDays,
-  };
+return {
+  tenantId,
+  serviceId,
+  employeeId: employee._id,
+  month,
+  monthlySalarySnapshot: employee.monthlySalary,
+  daysInMonth,
+  dailySalary: Number(dailySalary.toFixed(2)),
+  presentDays,
+  absentDays,
+  weeklyOffDays,
+  totalDeduction,
+  finalSalary,
+  absentDetails,
+  eligibleDays,
+};
 };
 
 // GET /api/employee-payroll/monthly
@@ -292,16 +298,17 @@ export const generateMonthlyPayroll = async (req, res) => {
           month,
         },
         {
-          $set: {
-            monthlySalarySnapshot: calculated.monthlySalarySnapshot,
-            daysInMonth: calculated.daysInMonth,
-            dailySalary: calculated.dailySalary,
-            presentDays: calculated.presentDays,
-            absentDays: calculated.absentDays,
-            weeklyOffDays: calculated.weeklyOffDays,
-            totalDeduction: calculated.totalDeduction,
-            finalSalary: calculated.finalSalary,
-          },
+         $set: {
+  monthlySalarySnapshot: calculated.monthlySalarySnapshot,
+  daysInMonth: calculated.daysInMonth,
+  dailySalary: calculated.dailySalary,
+  presentDays: calculated.presentDays,
+  absentDays: calculated.absentDays,
+  weeklyOffDays: calculated.weeklyOffDays,
+  totalDeduction: calculated.totalDeduction,
+  finalSalary: calculated.finalSalary,
+  absentDetails: calculated.absentDetails,
+},
           $setOnInsert: {
             tenantId,
             serviceId,

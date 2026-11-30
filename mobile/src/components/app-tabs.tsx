@@ -1,4 +1,3 @@
-
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useColorScheme } from "react-native";
 import { Colors } from "@/constants/theme";
@@ -27,37 +26,31 @@ export default function AppTabs() {
       {/* Customers */}
       <NativeTabs.Trigger name="customers">
         <NativeTabs.Trigger.Label>Customers</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf="person.2"
-          md="people"
-        />
+        <NativeTabs.Trigger.Icon sf="person.2" md="people" />
       </NativeTabs.Trigger>
 
       {/* Payments */}
       <NativeTabs.Trigger name="payments">
         <NativeTabs.Trigger.Label>Payments</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf="indianrupeesign.circle"
-          md="payments"
-        />
+        <NativeTabs.Trigger.Icon sf="indianrupeesign.circle" md="payments" />
       </NativeTabs.Trigger>
 
       {/* History */}
       <NativeTabs.Trigger name="history">
         <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf="clock.arrow.circlepath"
-          md="history"
-        />
+        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
+      </NativeTabs.Trigger>
+
+      {/* Employees */}
+      <NativeTabs.Trigger name="employees">
+        <NativeTabs.Trigger.Label>Employees</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="person.3" md="groups" />
       </NativeTabs.Trigger>
 
       {/* Settings */}
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf="gearshape"
-          md="settings"
-        />
+        <NativeTabs.Trigger.Icon sf="gearshape" md="settings" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );
