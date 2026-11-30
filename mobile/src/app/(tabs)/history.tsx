@@ -130,13 +130,71 @@ export default function HistoryScreen() {
       // Backend supports the current { success, history } response and the
       // older direct-array response.
       const responseData = response.data;
-      const rawHistory: MonthlyHistory[] = Array.isArray(responseData)
+      let rawHistory: MonthlyHistory[] = Array.isArray(responseData)
         ? responseData
         : Array.isArray(responseData?.history)
           ? responseData.history
           : Array.isArray(responseData?.data)
             ? responseData.data
             : [];
+
+      // Current month must use the same API and filtering
+      // as the Payments screen.
+      const activeMonth = getCurrentMonth();
+
+      const currentPaymentResponse = await api.get("/payments", {
+        params: {
+          serviceId: savedServiceId,
+          month: activeMonth,
+        },
+      });
+
+      const paymentData = currentPaymentResponse.data;
+
+      const currentMonthSource: HistoryPayment[] = Array.isArray(paymentData)
+        ? paymentData
+        : Array.isArray(paymentData?.payments)
+          ? paymentData.payments
+          : [];
+
+      // Apply exactly the same eligibility rules as PaymentsScreen.
+      const currentMonthPayments = currentMonthSource.filter((payment) => {
+        const linkedCustomer =
+          payment.customerId && typeof payment.customerId === "object"
+            ? payment.customerId
+            : null;
+
+        return (
+          (payment.status === "Paid" || payment.status === "Pending") &&
+          Boolean(linkedCustomer?._id)
+        );
+      });
+
+      const currentMonthCollected = currentMonthPayments.reduce(
+        (sum, payment) =>
+          payment.status === "Paid" ? sum + (Number(payment.amount) || 0) : sum,
+        0,
+      );
+
+      const currentMonthPending = currentMonthPayments.reduce(
+        (sum, payment) =>
+          payment.status === "Pending"
+            ? sum + (Number(payment.amount) || 0)
+            : sum,
+        0,
+      );
+
+      // Replace only the current month.
+      // Previous month records remain untouched.
+      rawHistory = [
+        ...rawHistory.filter((item) => item.month !== activeMonth),
+        {
+          month: activeMonth,
+          collected: currentMonthCollected,
+          pending: currentMonthPending,
+          payments: currentMonthPayments,
+        },
+      ];
 
       // Exclude cancelled payments and orphan Pending payments from active
       // billing totals/list, just as the Payments screen does. Keep orphan
@@ -194,10 +252,14 @@ export default function HistoryScreen() {
         };
       });
 
-      // Newest month first
-      normalizedHistory.sort(
-        (a, b) => getMonthDate(b.month) - getMonthDate(a.month),
-      );
+      // Always show current month first.
+      // Sort all remaining months from newest to oldest.
+      normalizedHistory.sort((a, b) => {
+        if (a.month === currentMonth) return -1;
+        if (b.month === currentMonth) return 1;
+
+        return getMonthDate(b.month) - getMonthDate(a.month);
+      });
 
       setHistory(normalizedHistory);
     } catch (err: any) {
@@ -239,29 +301,23 @@ export default function HistoryScreen() {
     setRefreshing(false);
   };
 
-  /* ── Overall totals ── */
+  /* ── Current month totals ── */
   const totals = useMemo(() => {
-    const collected = history.reduce(
-      (sum, item) => sum + (Number(item.collected) || 0),
-      0,
+    const currentMonthData = history.find(
+      (item) => item.month === currentMonth,
     );
-    const pending = history.reduce(
-      (sum, item) => sum + (Number(item.pending) || 0),
-      0,
-    );
-    const payments = history.reduce(
-      (sum, item) => sum + (item.payments?.length || 0),
-      0,
-    );
+
+    const collected = Number(currentMonthData?.collected) || 0;
+    const pending = Number(currentMonthData?.pending) || 0;
+    const payments = currentMonthData?.payments?.length || 0;
 
     return {
       collected,
       pending,
       payments,
-      months: history.length,
       rate: rateOf(collected, pending),
     };
-  }, [history]);
+  }, [history, currentMonth]);
 
   /* ── Search + status filter ── */
   const filteredHistory = useMemo<ViewMonth[]>(() => {
@@ -419,14 +475,13 @@ export default function HistoryScreen() {
             <View className="absolute -bottom-12 right-12 h-28 w-28 rounded-full bg-slate-800 opacity-70" />
 
             <Text className="text-sm font-semibold text-slate-300">
-              Total collected
+              This Month Collected
             </Text>
             <Text className="mt-1 text-4xl font-extrabold text-white">
               {currency(totals.collected)}
             </Text>
             <Text className="mt-1 text-xs text-slate-400">
-              across {totals.months} {totals.months === 1 ? "month" : "months"}{" "}
-              and {totals.payments} payments
+              {totals.rate}% collected this month
             </Text>
 
             <View className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-700">

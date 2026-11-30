@@ -37,6 +37,26 @@ import {
 } from "../controllers/whatsappTemplateController.js";
 import upload from "../middleware/uploadMiddleware.js";
 
+import {
+  createEmployee,
+  getEmployees,
+  getEmployeeById,
+  updateEmployee,
+  deactivateEmployee,
+} from "../controllers/employeeController.js";
+
+import {
+  getDailyAttendance,
+  markAttendance,
+  getMonthlyAttendance,
+} from "../controllers/employeeAttendanceController.js";
+
+import {
+  getMonthlyPayroll,
+  generateMonthlyPayroll,
+  markPayrollPaid,
+} from "../controllers/employeePayrollController.js";
+
 const cusRouter = express.Router();
 
 // AUTH ROUTES
@@ -72,12 +92,39 @@ cusRouter.post("/daily-status", protect, updateDailyStatus);
 cusRouter.get("/services", protect, getServices);
 cusRouter.post("/services", protect, createService);
 cusRouter.delete("/services/:id", protect, deleteService);
-cusRouter.put("/services/:id", protect, updateService)
+cusRouter.put("/services/:id", protect, updateService);
 
 // Whatsapp Template
 cusRouter.post("/whatsapp-template/save", protect, saveTemplate);
 cusRouter.patch("/:id/welcome-sent", protect, markWelcomeSent);
 cusRouter.get("/whatsapp-template/:serviceId", protect, getTemplate);
+
+/* ───────────────── EMPLOYEE ROUTES ───────────────── */
+
+cusRouter.post("/employees", protect, createEmployee);
+cusRouter.get("/employees", protect, getEmployees);
+cusRouter.get("/employees/:id", protect, getEmployeeById);
+cusRouter.put("/employees/:id", protect, updateEmployee);
+cusRouter.patch("/employees/:id/deactivate", protect, deactivateEmployee);
+
+/* ───────────── EMPLOYEE ATTENDANCE ROUTES ───────────── */
+
+cusRouter.get("/employee-attendance/daily", protect, getDailyAttendance);
+
+cusRouter.post("/employee-attendance/mark", protect, markAttendance);
+
+cusRouter.get("/employee-attendance/monthly", protect, getMonthlyAttendance);
+
+/* ───────────────── EMPLOYEE PAYROLL ROUTES ───────────── */
+
+cusRouter.get("/employee-payroll/monthly", protect, getMonthlyPayroll);
+
+cusRouter.post("/employee-payroll/generate", protect, generateMonthlyPayroll);
+
+cusRouter.patch("/employee-payroll/:id/mark-paid", protect, markPayrollPaid);
+
+
+
 
 // IMAGE UPLOAD
 
