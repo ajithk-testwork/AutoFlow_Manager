@@ -45,6 +45,15 @@ const money = (value: number) =>
     maximumFractionDigits: 2,
   })}`;
 
+const formatLeaveDate = (date: string) => {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+};
+
 export default function EmployeePayrollScreen() {
   const router = useRouter();
 
@@ -202,6 +211,11 @@ export default function EmployeePayrollScreen() {
     (item) => item.payroll.status === "Paid",
   ).length;
 
+  const totalAbsentDays = payrolls.reduce(
+    (sum, item) => sum + Number(item.payroll.absentDays || 0),
+    0,
+  );
+
   const handleMonthChange = (event: any, date?: Date) => {
     if (event.type === "dismissed") {
       setShowMonthPicker(false);
@@ -236,7 +250,6 @@ export default function EmployeePayrollScreen() {
       >
         <View className="px-5 pb-10 pt-5">
           {/* Header */}
-
           <View className="flex-row items-center">
             <Pressable
               onPress={() => router.back()}
@@ -256,7 +269,6 @@ export default function EmployeePayrollScreen() {
           </View>
 
           {/* Month selector */}
-
           <Text className="mb-2 mt-6 text-sm font-bold text-slate-700">
             Select Month
           </Text>
@@ -276,7 +288,7 @@ export default function EmployeePayrollScreen() {
               <DateTimePicker
                 value={monthToDate(selectedMonth)}
                 mode="date"
-                display={"spinner"}
+                display="spinner"
                 themeVariant="light"
                 textColor="#0F172A"
                 onChange={handleMonthChange}
@@ -292,9 +304,9 @@ export default function EmployeePayrollScreen() {
           )}
 
           {/* Summary */}
-
           <View className="mt-5 rounded-2xl bg-white p-4">
             <Text className="text-sm text-slate-500">Total Monthly Salary</Text>
+
             <Text className="mt-1 text-2xl font-extrabold text-slate-900">
               {money(totalSalary)}
             </Text>
@@ -320,9 +332,15 @@ export default function EmployeePayrollScreen() {
             <View className="my-4 h-px bg-slate-100" />
 
             <View className="flex-row justify-between">
-              <Text className="text-xs text-slate-500">
-                Generated: {generatedCount}/{payrolls.length}
-              </Text>
+              <View>
+                <Text className="text-xs text-slate-500">
+                  Generated: {generatedCount}/{payrolls.length}
+                </Text>
+                <Text className="mt-1 text-xs text-red-600">
+                  Total Absent Days: {totalAbsentDays}
+                </Text>
+              </View>
+
               <Text className="text-xs font-bold text-green-700">
                 Paid: {paidCount}
               </Text>
@@ -330,7 +348,6 @@ export default function EmployeePayrollScreen() {
           </View>
 
           {/* Generate button */}
-
           <Pressable
             onPress={handleGeneratePayroll}
             disabled={generating || payrolls.length === 0}
@@ -355,7 +372,6 @@ export default function EmployeePayrollScreen() {
           </Text>
 
           {/* Employee payroll list */}
-
           <View className="mb-3 mt-7 flex-row items-center justify-between">
             <Text className="text-lg font-extrabold text-slate-900">
               Employee Salary List
@@ -387,7 +403,6 @@ export default function EmployeePayrollScreen() {
                   className="mb-4 rounded-2xl border border-slate-100 bg-white p-4"
                 >
                   {/* Employee */}
-
                   <View className="flex-row items-center">
                     <View className="h-11 w-11 items-center justify-center rounded-full bg-blue-50">
                       <Text className="font-extrabold text-blue-700">
@@ -431,8 +446,7 @@ export default function EmployeePayrollScreen() {
                     </View>
                   </View>
 
-                  {/* Salary */}
-
+                  {/* Salary details */}
                   <View className="mt-4 rounded-xl bg-slate-50 p-3">
                     <View className="flex-row justify-between">
                       <Text className="text-sm text-slate-500">
@@ -466,36 +480,41 @@ export default function EmployeePayrollScreen() {
                       <Text className="font-bold text-red-600">
                         {payroll.absentDays}
                       </Text>
-
-                      {payroll.absentDetails?.length ? (
-                        <View className="mt-4 rounded-xl bg-red-50 p-3">
-                          <Text className="mb-3 font-bold text-red-700">
-                            Leave History
-                          </Text>
-
-                          {payroll.absentDetails.map((leave, index) => (
-                            <View
-                              key={`${leave.date}-${index}`}
-                              className="mb-3 border-b border-red-100 pb-3"
-                            >
-                              <Text className="font-semibold text-slate-800">
-                                {new Date(
-                                  `${leave.date}T00:00:00`,
-                                ).toLocaleDateString("en-IN", {
-                                  day: "2-digit",
-                                  month: "long",
-                                  year: "numeric",
-                                })}
-                              </Text>
-
-                              <Text className="mt-1 text-sm text-red-700">
-                                Reason: {leave.reason || "No reason provided"}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                      ) : null}
                     </View>
+
+                    {/* Leave History */}
+                    {payroll.absentDetails?.length ? (
+                      <View className="mt-4 rounded-xl bg-red-50 p-3">
+                        <Text className="mb-3 font-bold text-red-700">
+                          Leave History
+                        </Text>
+
+                        {payroll.absentDetails.map((leave, index) => (
+                          <View
+                            key={`${leave.date}-${index}`}
+                            className={`pb-3 ${
+                              index !== payroll.absentDetails!.length - 1
+                                ? "mb-3 border-b border-red-100"
+                                : ""
+                            }`}
+                          >
+                            <Text className="font-semibold text-slate-800">
+                              {formatLeaveDate(leave.date)}
+                            </Text>
+
+                            <Text className="mt-1 text-sm text-red-700">
+                              Reason: {leave.reason || "No reason provided"}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : (
+                      <View className="mt-3 rounded-xl bg-green-50 p-3">
+                        <Text className="text-sm font-medium text-green-700">
+                          No leave recorded for this month
+                        </Text>
+                      </View>
+                    )}
 
                     <View className="mt-3 flex-row justify-between">
                       <Text className="text-sm text-slate-500">Weekly Off</Text>
@@ -525,8 +544,7 @@ export default function EmployeePayrollScreen() {
                     </View>
                   </View>
 
-                  {/* Paid button */}
-
+                  {/* Payment status */}
                   {isPaid ? (
                     <View className="mt-4 rounded-xl bg-green-50 p-3">
                       <Text className="text-center text-sm font-bold text-green-700">
