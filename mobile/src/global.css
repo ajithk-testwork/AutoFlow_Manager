@@ -1,3 +1,68 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+
+
+
+/* =====================================
+   AUTOFLOW - GLOBAL PWA INPUT FIX
+===================================== */
+
+/* Remove default browser input outlines */
+input,
+textarea,
+select {
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Prevent browser default focus border */
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Important: iPhone Safari auto-zooms
+   when input font-size is below 16px */
+input,
+textarea,
+select {
+  font-size: 16px !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Chrome and Safari autofill appearance */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a;
+  transition: background-color 99999s ease-out 0s;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+}
+
+/* Prevent horizontal overflow */
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* Keep images and form controls responsive */
+img,
+input,
+textarea,
+select {
+  max-width: 100%;
+}

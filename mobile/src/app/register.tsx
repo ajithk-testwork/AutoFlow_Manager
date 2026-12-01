@@ -79,6 +79,8 @@ export default function RegisterScreen() {
       secureTextEntry?: boolean;
       keyboardType?: "default" | "email-address" | "phone-pad";
       optional?: boolean;
+      autoComplete?: "off" | "name" | "email" | "tel" | "new-password";
+      textContentType?: "name" | "emailAddress" | "telephoneNumber" | "newPassword";
     } = {},
   ) {
     const isPassword = options.secureTextEntry;
@@ -106,8 +108,25 @@ export default function RegisterScreen() {
               options.keyboardType === "email-address" ? "none" : "words"
             }
             autoCorrect={false}
+            autoComplete={options.autoComplete ?? "off"}
+            textContentType={options.textContentType}
             editable={!loading}
-            className="ml-3 flex-1 text-[15px] text-slate-900"
+            selectionColor="#2563EB"
+            cursorColor="#2563EB"
+            style={[
+              {
+                flex: 1,
+                minWidth: 0,
+                marginLeft: 12,
+                fontSize: 16,
+                color: "#0F172A",
+                paddingVertical: 0,
+                backgroundColor: "transparent",
+              },
+              Platform.OS === "web"
+                ? ({ outlineStyle: "none", boxShadow: "none" } as any)
+                : {},
+            ]}
           />
 
           {isPassword && (
@@ -233,7 +252,11 @@ export default function RegisterScreen() {
               setEmail,
               "you@example.com",
               "mail",
-              { keyboardType: "email-address" },
+              {
+                keyboardType: "email-address",
+                autoComplete: "email",
+                textContentType: "emailAddress",
+              },
             )}
 
             {renderField(
@@ -242,7 +265,11 @@ export default function RegisterScreen() {
               setWhatsapp,
               "Enter phone number",
               "phone",
-              { keyboardType: "phone-pad" },
+              {
+                keyboardType: "phone-pad",
+                autoComplete: "tel",
+                textContentType: "telephoneNumber",
+              },
             )}
 
             {renderField(
@@ -251,7 +278,11 @@ export default function RegisterScreen() {
               setPassword,
               "Minimum 6 characters",
               "lock",
-              { secureTextEntry: true },
+              {
+                secureTextEntry: true,
+                autoComplete: "new-password",
+                textContentType: "newPassword",
+              },
             )}
 
             <View className="mb-6 h-px bg-slate-100" />
