@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -6,24 +7,26 @@ import cusRouter from "./routes/customerRoute.js";
 
 dotenv.config();
 
-// Connect DB
 connectDB();
 
 const app = express();
-
-
 
 const allowedOrigins = [
   "http://localhost:8081",
   "http://127.0.0.1:8081",
   "http://localhost:5173",
+
+  // Existing frontend
   "https://auto-flow-manager-88ow.vercel.app",
+
+  // New mobile PWA deployment
+  "https://autoflowmanager-mobile-3r53.vercel.app",
 ];
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests without an Origin header (e.g. native mobile clients)
+      // Allow native mobile clients and requests without Origin
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -35,15 +38,12 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
     optionsSuccessStatus: 204,
-  }),
+  })
 );
-
 
 app.use(express.json());
 
-
 app.use("/api", cusRouter);
-
 
 const PORT = process.env.PORT || 5000;
 
