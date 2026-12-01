@@ -300,42 +300,35 @@ export default function PaymentsScreen() {
     }
   };
 
-  
-const togglePayment = (customer: PaymentCustomer) => {
-  if (customer.readOnly) {
-    Alert.alert("Past month", "Previous month payments are read-only.");
-    return;
-  }
-
-  if (!customer.paymentId) {
-    Alert.alert(
-      "Month not activated",
-      "Activate this billing month from Home before updating payments.",
-    );
-    return;
-  }
-
-  if (customer.status === "Paid") {
-    const message = `${formatCurrency(customer.amount)} will no longer count as collected.`;
-
-    // Web / PWA confirmation
-    if (Platform.OS === "web") {
-      const confirmed = window.confirm(
-        `Move ${customer.name} back to pending?\n\n${message}`,
+  const togglePayment = (customer: PaymentCustomer) => {
+    // Payment collection is allowed for both current and previous months.
+    // Only daily service updates remain read-only for previous months.
+    if (!customer.paymentId) {
+      Alert.alert(
+        "Month not activated",
+        "Activate this billing month from Home before updating payments.",
       );
-
-      if (confirmed) {
-        void runToggle(customer);
-      }
-
       return;
     }
 
-    // iOS / Android native confirmation
-    Alert.alert(
-      `Move ${customer.name} back to pending?`,
-      message,
-      [
+    if (customer.status === "Paid") {
+      const message = `${formatCurrency(customer.amount)} will no longer count as collected.`;
+
+      // Web / PWA confirmation
+      if (Platform.OS === "web") {
+        const confirmed = window.confirm(
+          `Move ${customer.name} back to pending?\n\n${message}`,
+        );
+
+        if (confirmed) {
+          void runToggle(customer);
+        }
+
+        return;
+      }
+
+      // iOS / Android native confirmation
+      Alert.alert(`Move ${customer.name} back to pending?`, message, [
         { text: "Cancel", style: "cancel" },
         {
           text: "Move to pending",
@@ -344,15 +337,13 @@ const togglePayment = (customer: PaymentCustomer) => {
             void runToggle(customer);
           },
         },
-      ],
-    );
+      ]);
 
-    return;
-  }
+      return;
+    }
 
-  void runToggle(customer);
-};
-
+    void runToggle(customer);
+  };
 
   const updateDailyStatus = async (
     customer: PaymentCustomer,
@@ -520,7 +511,7 @@ const togglePayment = (customer: PaymentCustomer) => {
       const updatedTracker = { ...waTracker, [trackerKey]: true };
       setWaTracker(updatedTracker);
       const safeMonth = monthForMessage.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
-      await 	storage.setItem(
+      await storage.setItem(
         `autoflow_waTracker_${safeMonth}`,
         JSON.stringify(updatedTracker),
       );
@@ -712,11 +703,11 @@ const togglePayment = (customer: PaymentCustomer) => {
           {isReadOnly && (
             <View className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
               <Text className="text-sm font-bold text-amber-800">
-                You’re viewing a past month
+                Previous month · {selectedMonth}
               </Text>
               <Text className="mt-1 text-xs leading-4 text-amber-700">
-                Payments and daily service for {selectedMonth} can’t be changed.
-                You can still send WhatsApp messages.
+                You can collect pending payments and update payment status.
+                Daily service records are kept read-only to protect history.
               </Text>
             </View>
           )}
@@ -1041,8 +1032,8 @@ const togglePayment = (customer: PaymentCustomer) => {
                         ) : null}
                       </View>
 
-                      {/* Payment action */}
-                      {!customer.readOnly && customer.paymentId ? (
+                      {/* Payment action: available for current and previous months */}
+                      {customer.paymentId ? (
                         <TouchableOpacity
                           disabled={isBusy}
                           onPress={() => togglePayment(customer)}
