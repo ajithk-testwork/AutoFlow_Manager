@@ -514,8 +514,9 @@ export default function SettingsScreen() {
 
   const [saving, setSaving] = useState(false);
 
-  const [errors, setErrors] = useState<{ upiId?: string; phone?: string }>({});
+  const [loggingOut, setLoggingOut] = useState(false);
 
+  const [errors, setErrors] = useState<{ upiId?: string; phone?: string }>({});
   const [toast, setToast] = useState("");
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -799,32 +800,28 @@ export default function SettingsScreen() {
     router.push("/services");
   };
 
-  const logout = () => {
-    Alert.alert("Log out?", "You’ll need to sign in again to continue.", [
-      { text: "Cancel", style: "cancel" },
+  const logout = async () => {
+    if (loggingOut) return;
 
-      {
-        text: "Log out",
+    try {
+      setLoggingOut(true);
 
-        style: "destructive",
+      // Clear the session and service-specific values from this device.
+      await Promise.all([
+        storage.removeItem("autoflow_token"),
+        storage.removeItem("autoflow_service_id"),
+        storage.removeItem("autoflow_service_name"),
+        storage.removeItem("autoflow_selected_month"),
+      ]);
 
-        onPress: async () => {
-          try {
-            await 	storage.removeItem("autoflow_token");
-
-            await 	storage.removeItem("autoflow_service_id");
-
-            await 	storage.removeItem("autoflow_service_name");
-
-            await 	storage.removeItem("autoflow_selected_month");
-
-            router.replace("/login");
-          } catch {
-            Alert.alert("Couldn’t log out", "Please try again.");
-          }
-        },
-      },
-    ]);
+      // Replace the current screen so the user cannot return to the tabs
+      // with the device back gesture.
+      router.replace("/login");
+    } catch (error) {
+      console.log("Logout error:", error);
+      Alert.alert("Couldn’t log out", "Please try again.");
+      setLoggingOut(false);
+    }
   };
 
   /* ───────────────────────── Loading ───────────────────────── */
@@ -1156,12 +1153,21 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               onPress={logout}
-
-              className="flex-row items-center justify-center rounded-xl border border-red-200 bg-red-50 py-3.5"
+              disabled={loggingOut}
+              activeOpacity={0.8}
+              className={`flex-row items-center justify-center rounded-xl border border-red-200 py-3.5 ${
+                loggingOut ? "bg-red-50/60" : "bg-red-50"
+              }`}
             >
-              <Feather name="log-out" size={16} color="#DC2626" />
+              {loggingOut ? (
+                <ActivityIndicator size="small" color="#DC2626" />
+              ) : (
+                <Feather name="log-out" size={16} color="#DC2626" />
+              )}
 
-              <Text className="ml-2 font-bold text-red-600">Log out</Text>
+              <Text className="ml-2 font-bold text-red-600">
+                {loggingOut ? "Logging out..." : "Log out"}
+              </Text>
             </TouchableOpacity>
           </View>
 
