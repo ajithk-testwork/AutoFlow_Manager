@@ -580,9 +580,10 @@ export default function DashboardScreen() {
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       <ScrollView
+        className="flex-1"
         showsVerticalScrollIndicator={false}
-        // Keep the last dashboard cards clear of the bottom tab bar.
-        contentContainerStyle={{ paddingBottom: 120 }}
+        // Extra space keeps the final customer card above the fixed web/PWA tab bar.
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 150 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -591,7 +592,7 @@ export default function DashboardScreen() {
           />
         }
       >
-        <View className="pb-12 pt-3">
+        <View className="w-full pb-8 pt-3">
           {/* ───── Header ───── */}
           <View className="flex-row items-center justify-between px-5">
             <View className="flex-1 pr-3">
@@ -690,273 +691,282 @@ export default function DashboardScreen() {
             </ScrollView>
           </View>
 
-          <Animated.View style={{ opacity: fade }} className="px-5">
-            {/* ───── Activation workflow card (month not started) ───── */}
-            {!isMonthActivated && (
-              <View className="mt-5 overflow-hidden rounded-3xl border border-amber-200 bg-white">
-                <View className="bg-amber-50 px-5 py-4">
-                  <Text className="text-base font-extrabold text-slate-900">
-                    {selectedMonth} hasn’t started
-                  </Text>
-                  <Text className="mt-1 text-xs leading-4 text-slate-600">
-                    Activate the month to create a pending payment for each
-                    active customer. You can then mark payments as they come in.
-                  </Text>
-                </View>
-
-                <View className="px-5 pb-5 pt-4">
-                  <Stepper current={2} />
-
-                  <View className="mt-5 flex-row gap-3">
-                    <View className="flex-1 rounded-2xl bg-slate-50 p-3">
-                      <Text className="text-xs text-slate-500">
-                        Active customers
-                      </Text>
-                      <Text className="mt-1 text-xl font-extrabold text-slate-900">
-                        {activeCustomerCount}
-                      </Text>
-                    </View>
-                    <View className="flex-1 rounded-2xl bg-slate-50 p-3">
-                      <Text className="text-xs text-slate-500">
-                        Expected to bill
-                      </Text>
-                      <Text className="mt-1 text-xl font-extrabold text-slate-900">
-                        {formatCurrency(projectedAmount)}
-                      </Text>
-                    </View>
+          {/* Keep horizontal spacing on a regular View. Animated.View className
+              can be unreliable in the web/PWA build with NativeWind. */}
+          <View className="w-full px-5">
+            <Animated.View style={{ opacity: fade }}>
+              {/* ───── Activation workflow card (month not started) ───── */}
+              {!isMonthActivated && (
+                <View className="mt-5 overflow-hidden rounded-3xl border border-amber-200 bg-white">
+                  <View className="bg-amber-50 px-5 py-4">
+                    <Text className="text-base font-extrabold text-slate-900">
+                      {selectedMonth} hasn’t started
+                    </Text>
+                    <Text className="mt-1 text-xs leading-4 text-slate-600">
+                      Activate the month to create a pending payment for each
+                      active customer. You can then mark payments as they come
+                      in.
+                    </Text>
                   </View>
 
-                  {isFutureMonth && (
-                    <View className="mt-3 rounded-xl bg-blue-50 px-3 py-2">
-                      <Text className="text-xs text-blue-700">
-                        This is an upcoming month. You can activate it early if
-                        billing starts sooner.
-                      </Text>
+                  <View className="px-5 pb-5 pt-4">
+                    <Stepper current={2} />
+
+                    <View className="mt-5 flex-row gap-3">
+                      <View className="flex-1 rounded-2xl bg-slate-50 p-3">
+                        <Text className="text-xs text-slate-500">
+                          Active customers
+                        </Text>
+                        <Text className="mt-1 text-xl font-extrabold text-slate-900">
+                          {activeCustomerCount}
+                        </Text>
+                      </View>
+                      <View className="flex-1 rounded-2xl bg-slate-50 p-3">
+                        <Text className="text-xs text-slate-500">
+                          Expected to bill
+                        </Text>
+                        <Text className="mt-1 text-xl font-extrabold text-slate-900">
+                          {formatCurrency(projectedAmount)}
+                        </Text>
+                      </View>
                     </View>
-                  )}
 
-                  <TouchableOpacity
-                    onPress={openActivationSheet}
-                    disabled={activeCustomerCount === 0}
-                    activeOpacity={0.85}
-                    className={`mt-4 items-center rounded-2xl py-4 ${
-                      activeCustomerCount === 0 ? "bg-slate-300" : "bg-blue-600"
-                    }`}
-                  >
-                    <Text className="text-base font-bold text-white">
-                      Activate {selectedMonth}
-                    </Text>
-                  </TouchableOpacity>
+                    {isFutureMonth && (
+                      <View className="mt-3 rounded-xl bg-blue-50 px-3 py-2">
+                        <Text className="text-xs text-blue-700">
+                          This is an upcoming month. You can activate it early
+                          if billing starts sooner.
+                        </Text>
+                      </View>
+                    )}
 
-                  {activeCustomerCount === 0 && (
                     <TouchableOpacity
-                      onPress={() => router.push("/(tabs)/customers")}
-                      className="mt-3 items-center"
+                      onPress={openActivationSheet}
+                      disabled={activeCustomerCount === 0}
+                      activeOpacity={0.85}
+                      className={`mt-4 items-center rounded-2xl py-4 ${
+                        activeCustomerCount === 0
+                          ? "bg-slate-300"
+                          : "bg-blue-600"
+                      }`}
                     >
-                      <Text className="text-xs font-bold text-blue-600">
-                        Add a customer first
+                      <Text className="text-base font-bold text-white">
+                        Activate {selectedMonth}
                       </Text>
                     </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            )}
 
-            {/* ───── Hero collection card (month active) ───── */}
-            {isMonthActivated && (
-              <View className="mt-5 overflow-hidden rounded-3xl bg-blue-600 p-5">
-                {/* decorative circles */}
-                <View className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-blue-500 opacity-60" />
-                <View className="absolute -bottom-12 right-10 h-32 w-32 rounded-full bg-blue-700 opacity-50" />
-
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-sm font-semibold text-blue-100">
-                    Collected in {selectedMonth}
-                  </Text>
-                  <View className="rounded-full bg-white/20 px-3 py-1">
-                    <Text className="text-[11px] font-bold text-white">
-                      ✓ Active
-                    </Text>
+                    {activeCustomerCount === 0 && (
+                      <TouchableOpacity
+                        onPress={() => router.push("/(tabs)/customers")}
+                        className="mt-3 items-center"
+                      >
+                        <Text className="text-xs font-bold text-blue-600">
+                          Add a customer first
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
+              )}
 
-                <Text className="mt-2 text-4xl font-extrabold text-white">
-                  {formatCurrency(collected)}
-                </Text>
-                <Text className="mt-1 text-xs text-blue-100">
-                  of {formatCurrency(expected)} expected
-                </Text>
+              {/* ───── Hero collection card (month active) ───── */}
+              {isMonthActivated && (
+                <View className="mt-5 overflow-hidden rounded-3xl bg-blue-600 p-5">
+                  {/* decorative circles */}
+                  <View className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-blue-500 opacity-60" />
+                  <View className="absolute -bottom-12 right-10 h-32 w-32 rounded-full bg-blue-700 opacity-50" />
 
-                <View className="mt-5 h-2.5 overflow-hidden rounded-full bg-blue-400/50">
-                  <View
-                    style={{ width: `${collectionRate}%` }}
-                    className="h-full rounded-full bg-white"
-                  />
-                </View>
-
-                <View className="mt-2 flex-row items-center justify-between">
-                  <Text className="text-xs font-bold text-white">
-                    {collectionRate}% collected
-                  </Text>
-                  <Text className="text-xs text-blue-100">
-                    {formatCurrency(pending)} due
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={openPayments}
-                  activeOpacity={0.9}
-                  className="mt-5 items-center rounded-2xl bg-white py-3.5"
-                >
-                  <Text className="text-sm font-bold text-blue-700">
-                    Collect payments
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* ───── Status breakdown ───── */}
-            {isMonthActivated && (
-              <>
-                <View className="mb-3 mt-7 flex-row items-end justify-between">
-                  <View>
-                    <Text className="text-lg font-extrabold text-slate-900">
-                      Customer status
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-sm font-semibold text-blue-100">
+                      Collected in {selectedMonth}
                     </Text>
-                    <Text className="mt-0.5 text-xs text-slate-500">
-                      {totalCustomers} billed this month
-                    </Text>
+                    <View className="rounded-full bg-white/20 px-3 py-1">
+                      <Text className="text-[11px] font-bold text-white">
+                        ✓ Active
+                      </Text>
+                    </View>
                   </View>
-                </View>
 
-                <View className="flex-row gap-3">
-                  <BreakdownTile
-                    label="Paid"
-                    count={paidCount}
-                    dot="bg-green-500"
-                  />
-                  <BreakdownTile
-                    label="Pending"
-                    count={pendingCount}
-                    dot="bg-amber-500"
-                  />
-                  {notStartedCount > 0 && (
-                    <BreakdownTile
-                      label="No record"
-                      count={notStartedCount}
-                      dot="bg-slate-400"
+                  <Text className="mt-2 text-4xl font-extrabold text-white">
+                    {formatCurrency(collected)}
+                  </Text>
+                  <Text className="mt-1 text-xs text-blue-100">
+                    of {formatCurrency(expected)} expected
+                  </Text>
+
+                  <View className="mt-5 h-2.5 overflow-hidden rounded-full bg-blue-400/50">
+                    <View
+                      style={{ width: `${collectionRate}%` }}
+                      className="h-full rounded-full bg-white"
                     />
-                  )}
+                  </View>
+
+                  <View className="mt-2 flex-row items-center justify-between">
+                    <Text className="text-xs font-bold text-white">
+                      {collectionRate}% collected
+                    </Text>
+                    <Text className="text-xs text-blue-100">
+                      {formatCurrency(pending)} due
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={openPayments}
+                    activeOpacity={0.9}
+                    className="mt-5 items-center rounded-2xl bg-white py-3.5"
+                  >
+                    <Text className="text-sm font-bold text-blue-700">
+                      Collect payments
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-              </>
-            )}
+              )}
 
-            {/* ───── Recent customers ───── */}
-            <View className="mb-3 mt-8 flex-row items-end justify-between">
-              <View>
-                <Text className="text-lg font-extrabold text-slate-900">
-                  Recent customers
-                </Text>
-                <Text className="mt-0.5 text-xs text-slate-500">
-                  {isMonthActivated
-                    ? `Billed in ${selectedMonth}`
-                    : "Latest customers added"}
-                </Text>
-              </View>
+              {/* ───── Status breakdown ───── */}
+              {isMonthActivated && (
+                <>
+                  <View className="mb-3 mt-7 flex-row items-end justify-between">
+                    <View>
+                      <Text className="text-lg font-extrabold text-slate-900">
+                        Customer status
+                      </Text>
+                      <Text className="mt-0.5 text-xs text-slate-500">
+                        {totalCustomers} billed this month
+                      </Text>
+                    </View>
+                  </View>
 
-              <TouchableOpacity
-                onPress={() => router.push("/(tabs)/customers")}
-              >
-                <Text className="text-sm font-bold text-blue-600">
-                  View all
-                </Text>
-              </TouchableOpacity>
-            </View>
+                  <View className="flex-row gap-3">
+                    <BreakdownTile
+                      label="Paid"
+                      count={paidCount}
+                      dot="bg-green-500"
+                    />
+                    <BreakdownTile
+                      label="Pending"
+                      count={pendingCount}
+                      dot="bg-amber-500"
+                    />
+                    {notStartedCount > 0 && (
+                      <BreakdownTile
+                        label="No record"
+                        count={notStartedCount}
+                        dot="bg-slate-400"
+                      />
+                    )}
+                  </View>
+                </>
+              )}
 
-            {recentCustomers.length === 0 ? (
-              <View className="items-center rounded-3xl bg-white p-7">
-                <Text className="text-3xl">👤</Text>
-                <Text className="mt-3 font-bold text-slate-800">
-                  No customers yet
-                </Text>
-                <Text className="mt-1 text-center text-xs text-slate-400">
-                  Add your first customer to start billing.
-                </Text>
+              {/* ───── Recent customers ───── */}
+              <View className="mb-3 mt-8 flex-row items-end justify-between">
+                <View>
+                  <Text className="text-lg font-extrabold text-slate-900">
+                    Recent customers
+                  </Text>
+                  <Text className="mt-0.5 text-xs text-slate-500">
+                    {isMonthActivated
+                      ? `Billed in ${selectedMonth}`
+                      : "Latest customers added"}
+                  </Text>
+                </View>
 
                 <TouchableOpacity
                   onPress={() => router.push("/(tabs)/customers")}
-                  className="mt-4 rounded-xl bg-blue-600 px-5 py-3"
                 >
-                  <Text className="font-semibold text-white">Add customer</Text>
+                  <Text className="text-sm font-bold text-blue-600">
+                    View all
+                  </Text>
                 </TouchableOpacity>
               </View>
-            ) : (
-              recentCustomers.map((customer) => {
-                const s = statusStyle(customer.status);
 
-                return (
+              {recentCustomers.length === 0 ? (
+                <View className="items-center rounded-3xl bg-white p-7">
+                  <Text className="text-3xl">👤</Text>
+                  <Text className="mt-3 font-bold text-slate-800">
+                    No customers yet
+                  </Text>
+                  <Text className="mt-1 text-center text-xs text-slate-400">
+                    Add your first customer to start billing.
+                  </Text>
+
                   <TouchableOpacity
-                    key={customer._id}
-                    activeOpacity={0.8}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/customer/[id]",
-                        params: {
-                          id: customer._id,
-                          name: customer.name || "",
-                          phone: customer.phone || "",
-                          vehicleName: customer.vehicleName || "",
-                          doorNumber: customer.doorNumber || "",
-                          monthlyAmount: String(customer.monthlyAmount ?? 0),
-                          gender: customer.gender || "",
-                          isActive: String(customer.isActive ?? true),
-                        },
-                      })
-                    }
-                    className="mb-3 flex-row items-center rounded-2xl border border-slate-100 bg-white p-4"
+                    onPress={() => router.push("/(tabs)/customers")}
+                    className="mt-4 rounded-xl bg-blue-600 px-5 py-3"
                   >
-                    <View className="h-12 w-12 items-center justify-center rounded-full bg-blue-50">
-                      <Text className="text-lg font-bold text-blue-700">
-                        {customer.name?.charAt(0)?.toUpperCase() || "C"}
-                      </Text>
-                    </View>
+                    <Text className="font-semibold text-white">
+                      Add customer
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                recentCustomers.map((customer) => {
+                  const s = statusStyle(customer.status);
 
-                    <View className="ml-3 flex-1">
-                      <Text
-                        className="text-base font-bold text-slate-900"
-                        numberOfLines={1}
-                      >
-                        {customer.name}
-                      </Text>
-                      <Text className="mt-0.5 text-xs text-slate-500">
-                        {customer.phone}
-                      </Text>
-                      {customer.vehicleName ? (
-                        <Text className="mt-0.5 text-xs text-slate-400">
-                          {customer.vehicleName}
-                        </Text>
-                      ) : null}
-                    </View>
-
-                    <View className="items-end">
-                      <View className={`rounded-full px-3 py-1 ${s.bg}`}>
-                        <Text className={`text-xs font-semibold ${s.text}`}>
-                          {s.label}
+                  return (
+                    <TouchableOpacity
+                      key={customer._id}
+                      activeOpacity={0.8}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/customer/[id]",
+                          params: {
+                            id: customer._id,
+                            name: customer.name || "",
+                            phone: customer.phone || "",
+                            vehicleName: customer.vehicleName || "",
+                            doorNumber: customer.doorNumber || "",
+                            monthlyAmount: String(customer.monthlyAmount ?? 0),
+                            gender: customer.gender || "",
+                            isActive: String(customer.isActive ?? true),
+                          },
+                        })
+                      }
+                      className="mb-3 flex-row items-center rounded-2xl border border-slate-100 bg-white p-4"
+                    >
+                      <View className="h-12 w-12 items-center justify-center rounded-full bg-blue-50">
+                        <Text className="text-lg font-bold text-blue-700">
+                          {customer.name?.charAt(0)?.toUpperCase() || "C"}
                         </Text>
                       </View>
-                      <Text className="mt-2 text-sm font-bold text-slate-700">
-                        {formatCurrency(customer.amount)}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
 
-            <Text className="mt-4 text-center text-xs text-slate-400">
-              Pull down to refresh
-            </Text>
-          </Animated.View>
+                      <View className="ml-3 flex-1">
+                        <Text
+                          className="text-base font-bold text-slate-900"
+                          numberOfLines={1}
+                        >
+                          {customer.name}
+                        </Text>
+                        <Text className="mt-0.5 text-xs text-slate-500">
+                          {customer.phone}
+                        </Text>
+                        {customer.vehicleName ? (
+                          <Text className="mt-0.5 text-xs text-slate-400">
+                            {customer.vehicleName}
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      <View className="items-end">
+                        <View className={`rounded-full px-3 py-1 ${s.bg}`}>
+                          <Text className={`text-xs font-semibold ${s.text}`}>
+                            {s.label}
+                          </Text>
+                        </View>
+                        <Text className="mt-2 text-sm font-bold text-slate-700">
+                          {formatCurrency(customer.amount)}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+
+              <Text className="mt-4 text-center text-xs text-slate-400">
+                Pull down to refresh
+              </Text>
+            </Animated.View>
+          </View>
         </View>
       </ScrollView>
 

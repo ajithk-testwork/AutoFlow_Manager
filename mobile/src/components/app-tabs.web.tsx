@@ -7,44 +7,60 @@ import {
   TabListProps,
 } from "expo-router/ui";
 
-import { Pressable, View, StyleSheet } from "react-native";
+import { Pressable, View, StyleSheet, Text } from "react-native";
 
-import { ThemedText } from "./themed-text";
-import { ThemedView } from "./themed-view";
+import {
+  Home,
+  Users,
+  CreditCard,
+  History,
+  UserRound,
+  Settings,
+} from "lucide-react-native";
 
-import { Spacing, MaxContentWidth } from "@/constants/theme";
+type TabButtonProps = TabTriggerSlotProps & {
+  label: string;
+  Icon: React.ComponentType<any>;
+};
 
 export default function AppTabs() {
   return (
     <Tabs>
-      {/* Screen content */}
-      <TabSlot style={styles.tabSlot} />
+      <TabSlot
+        style={[
+          styles.tabSlot,
+          {
+            borderWidth: 0,
+            borderBottomWidth: 0,
+            outlineWidth: 0,
+          },
+        ]}
+      />
 
-      {/* Bottom navigation */}
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="index" href="/(tabs)" asChild>
-            <TabButton>Home</TabButton>
+            <TabButton label="Home" Icon={Home} />
           </TabTrigger>
 
           <TabTrigger name="customers" href="/(tabs)/customers" asChild>
-            <TabButton>Customers</TabButton>
+            <TabButton label="Customers" Icon={Users} />
           </TabTrigger>
 
           <TabTrigger name="payments" href="/(tabs)/payments" asChild>
-            <TabButton>Payments</TabButton>
+            <TabButton label="Payments" Icon={CreditCard} />
           </TabTrigger>
 
           <TabTrigger name="history" href="/(tabs)/history" asChild>
-            <TabButton>History</TabButton>
+            <TabButton label="History" Icon={History} />
           </TabTrigger>
 
           <TabTrigger name="employees" href="/(tabs)/employees" asChild>
-            <TabButton>Employees</TabButton>
+            <TabButton label="Employees" Icon={UserRound} />
           </TabTrigger>
 
           <TabTrigger name="settings" href="/(tabs)/settings" asChild>
-            <TabButton>Settings</TabButton>
+            <TabButton label="Settings" Icon={Settings} />
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -52,34 +68,42 @@ export default function AppTabs() {
   );
 }
 
-function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
+function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
   return (
     <Pressable
       {...props}
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: isFocused }}
       style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
     >
-      <ThemedView
-        type={isFocused ? "backgroundSelected" : "backgroundElement"}
-        style={styles.tabButtonView}
-      >
-        <ThemedText
-          type="small"
-          themeColor={isFocused ? "text" : "textSecondary"}
+      <View style={[styles.tabButtonView, isFocused && styles.selectedTab]}>
+        <Icon
+          size={19}
+          color={isFocused ? "#60A5FA" : "#94A3B8"}
+          strokeWidth={2}
+        />
+
+        <Text
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={[
+            styles.tabLabel,
+            { color: isFocused ? "#60A5FA" : "#CBD5E1" },
+          ]}
         >
-          {children}
-        </ThemedText>
-      </ThemedView>
+          {label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
 function CustomTabList(props: TabListProps) {
   return (
-    <View {...props} style={[props.style, styles.tabListContainer]}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        {props.children}
-      </ThemedView>
+    <View {...props} style={styles.tabListContainer}>
+      <View style={styles.innerContainer}>{props.children}</View>
     </View>
   );
 }
@@ -88,6 +112,8 @@ const styles = StyleSheet.create({
   tabSlot: {
     flex: 1,
     paddingBottom: 82,
+    borderWidth: 0,
+    backgroundColor: "#FFFFFF",
   },
 
   tabListContainer: {
@@ -96,22 +122,29 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     width: "100%",
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.three,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 10,
     alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 0,
+    borderTopWidth: 0,
+    shadowColor: "transparent",
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
   },
-
   innerContainer: {
     width: "100%",
-    maxWidth: MaxContentWidth,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.two,
-    borderRadius: Spacing.five,
+    maxWidth: 600,
+    minHeight: 62,
+    backgroundColor: "#17191D",
+    borderRadius: 28,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
-    gap: Spacing.one,
+    justifyContent: "space-between",
   },
 
   tabButton: {
@@ -120,14 +153,27 @@ const styles = StyleSheet.create({
   },
 
   tabButtonView: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.one,
-    borderRadius: Spacing.three,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 18,
+    paddingHorizontal: 1,
+    paddingVertical: 5,
+    gap: 4,
+  },
+
+  selectedTab: {
+    backgroundColor: "#30343A",
+  },
+
+  tabLabel: {
+    fontSize: 9,
+    fontWeight: "600",
+    textAlign: "center",
+    flexShrink: 1,
   },
 
   pressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
 });
