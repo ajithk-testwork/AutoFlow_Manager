@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { storage } from "@/utils/storage";
 
@@ -29,9 +28,6 @@ const monthToDate = (month: string) => {
   const [year, monthNumber] = month.split("-").map(Number);
   return new Date(year, monthNumber - 1, 1);
 };
-
-const dateToMonth = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 const formatMonth = (month: string) =>
   monthToDate(month).toLocaleDateString("en-IN", {
@@ -68,6 +64,7 @@ export default function EmployeePayrollScreen() {
   const [payingId, setPayingId] = useState("");
 
   const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [pickerYear, setPickerYear] = useState(Number(currentMonth().slice(0, 4)));
 
   const loadPayroll = useCallback(async (month: string, showLoader = false) => {
     try {
@@ -216,19 +213,19 @@ export default function EmployeePayrollScreen() {
     0,
   );
 
-  const handleMonthChange = (event: any, date?: Date) => {
-    if (event.type === "dismissed") {
-      setShowMonthPicker(false);
-      return;
-    }
+  const selectMonth = (monthIndex: number) => {
+    const month = `${pickerYear}-${String(monthIndex + 1).padStart(2, "0")}`;
+    setSelectedMonth(month);
+    setShowMonthPicker(false);
+  };
 
-    if (date) {
-      setSelectedMonth(dateToMonth(date));
-    }
+  const currentMonthValue = currentMonth();
+  const selectedMonthValue = selectedMonth;
+  const isFutureMonth = (monthIndex: number) =>
+    `${pickerYear}-${String(monthIndex + 1).padStart(2, "0")}` > currentMonthValue;
 
-    if (event.type === "set") {
-      setShowMonthPicker(false);
-    }
+  const changePickerYear = (direction: -1 | 1) => {
+    setPickerYear((year) => year + direction);
   };
 
   if (loading) {
@@ -274,7 +271,10 @@ export default function EmployeePayrollScreen() {
           </Text>
 
           <Pressable
-            onPress={() => setShowMonthPicker(true)}
+            onPress={() => {
+              setPickerYear(Number(selectedMonth.split("-")[0]));
+              setShowMonthPicker(true);
+            }}
             className="flex-row items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-4"
           >
             <Text className="font-bold text-slate-900">
@@ -284,21 +284,78 @@ export default function EmployeePayrollScreen() {
           </Pressable>
 
           {showMonthPicker && (
-            <View className="mt-3 rounded-2xl bg-white p-3">
-              <DateTimePicker
-                value={monthToDate(selectedMonth)}
-                mode="date"
-                display="spinner"
-                themeVariant="light"
-                textColor="#0F172A"
-                onChange={handleMonthChange}
-              />
+            <View className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <View className="mb-4 flex-row items-center justify-between">
+                <Pressable
+                  onPress={() => changePickerYear(-1)}
+                  className="h-10 w-10 items-center justify-center rounded-full bg-slate-100"
+                >
+                  <Text className="text-xl font-bold text-slate-700">‹</Text>
+                </Pressable>
+
+                <Text className="text-lg font-extrabold text-slate-900">
+                  {pickerYear}
+                </Text>
+
+                <Pressable
+                  onPress={() => changePickerYear(1)}
+                  disabled={pickerYear >= Number(currentMonthValue.slice(0, 4))}
+                  className="h-10 w-10 items-center justify-center rounded-full bg-slate-100"
+                >
+                  <Text className="text-xl font-bold text-slate-700">›</Text>
+                </Pressable>
+              </View>
+
+              <View className="flex-row flex-wrap">
+                {[
+                  "January", "February", "March", "April",
+                  "May", "June", "July", "August",
+                  "September", "October", "November", "December",
+                ].map((monthName, monthIndex) => {
+                  const monthValue = `${pickerYear}-${String(monthIndex + 1).padStart(2, "0")}`;
+                  const selected = monthValue === selectedMonthValue;
+                  const disabled = isFutureMonth(monthIndex);
+
+                  return (
+                    <Pressable
+                      key={monthName}
+                      disabled={disabled}
+                      onPress={() => selectMonth(monthIndex)}
+                      className="w-1/3 p-1"
+                    >
+                      <View
+                        className={`items-center rounded-xl border py-3 ${
+                          selected
+                            ? "border-blue-600 bg-blue-600"
+                            : disabled
+                              ? "border-slate-100 bg-slate-50"
+                              : "border-slate-200 bg-white"
+                        }`}
+                      >
+                        <Text
+                          className={`text-xs font-bold ${
+                            selected
+                              ? "text-white"
+                              : disabled
+                                ? "text-slate-300"
+                                : "text-slate-700"
+                          }`}
+                        >
+                          {monthName.slice(0, 3)}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
               <Pressable
                 onPress={() => setShowMonthPicker(false)}
-                className="rounded-xl bg-blue-600 py-3"
+                className="mt-3 rounded-xl bg-slate-100 py-3"
               >
-                <Text className="text-center font-bold text-white">Done</Text>
+                <Text className="text-center font-bold text-slate-700">
+                  Close
+                </Text>
               </Pressable>
             </View>
           )}

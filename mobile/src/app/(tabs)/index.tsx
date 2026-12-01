@@ -353,33 +353,31 @@ export default function DashboardScreen() {
 
       const isMonthStarted = payments.length > 0;
 
-      const mergedData: DashboardCustomer[] = customers
-        .map((customer) => {
-          const payment = paymentMap.get(customer._id);
+      const mergedData: DashboardCustomer[] = customers.map((customer) => {
+        const payment = paymentMap.get(customer._id);
 
-          if (payment) {
-            return {
-              ...customer,
-              paymentId: payment._id,
-              status: payment.status,
-              paidDate: payment.paidDate || null,
-              dailyStatus: payment.dailyStatus || [],
-              missedDays: payment.missedDays || 0,
-              amount: Number(payment.amount) || 0,
-            };
-          }
-
+        if (payment) {
           return {
             ...customer,
-            paymentId: null,
-            status: "No Record",
-            paidDate: null,
-            dailyStatus: [],
-            missedDays: 0,
-            amount: Number(customer.monthlyAmount) || 0,
+            paymentId: payment._id,
+            status: payment.status,
+            paidDate: payment.paidDate || null,
+            dailyStatus: payment.dailyStatus || [],
+            missedDays: payment.missedDays || 0,
+            amount: Number(payment.amount) || 0,
           };
-        })
-      
+        }
+
+        return {
+          ...customer,
+          paymentId: null,
+          status: "No Record",
+          paidDate: null,
+          dailyStatus: [],
+          missedDays: 0,
+          amount: Number(customer.monthlyAmount) || 0,
+        };
+      });
 
       setDashboardData(mergedData);
     } catch (err: any) {
@@ -418,7 +416,7 @@ export default function DashboardScreen() {
     setMonthModalVisible(false);
 
     try {
-      await 	storage.setItem("autoflow_selected_month", month);
+      await storage.setItem("autoflow_selected_month", month);
     } catch (err) {
       console.log("Unable to save selected month:", err);
     }

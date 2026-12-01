@@ -388,6 +388,7 @@ export const togglePayment = async (req, res) => {
 
 
 export const getPaymentsByMonth = async (req, res) => {
+  
   try {
     const { month, serviceId } = req.query;
     const tenantId = req.user.tenantId;

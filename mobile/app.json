@@ -23,8 +23,17 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "AutoFlow Manager",
+      "shortName": "AutoFlow",
+      "lang": "en",
+      "scope": "/",
+      "startUrl": "/",
+      "display": "standalone",
+      "orientation": "portrait",
+      "themeColor": "#2563EB",
+      "backgroundColor": "#F8FAFF"
     },
     "plugins": [
       "expo-router",

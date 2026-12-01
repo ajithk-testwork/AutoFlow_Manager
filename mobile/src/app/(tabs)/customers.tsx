@@ -128,6 +128,9 @@ export default function CustomersScreen() {
     editCustomerId?: string;
   }>();
 
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [form, setForm] = useState(initialForm);
@@ -152,8 +155,8 @@ export default function CustomersScreen() {
       setError("");
 
       const [savedServiceId, savedMonth] = await Promise.all([
-        	storage.getItem("autoflow_service_id"),
-        	storage.getItem("autoflow_selected_month"),
+        storage.getItem("autoflow_service_id"),
+        storage.getItem("autoflow_selected_month"),
       ]);
 
       if (!savedServiceId) {
@@ -335,7 +338,9 @@ export default function CustomersScreen() {
     setEditingCustomer(customer);
     setForm({
       name: customer.name || "",
-      phone: String(customer.phone || "").replace(/\D/g, "").slice(-10),
+      phone: String(customer.phone || "")
+        .replace(/\D/g, "")
+        .slice(-10),
       doorNumber: customer.doorNumber || "",
       vehicleName: customer.vehicleName || "",
       monthlyAmount: String(customer.monthlyAmount ?? ""),
@@ -450,9 +455,7 @@ export default function CustomersScreen() {
     try {
       setSendingWelcomeId(customer._id);
 
-      const savedServiceId = await 	storage.getItem(
-        "autoflow_service_id",
-      );
+      const savedServiceId = await storage.getItem("autoflow_service_id");
 
       if (!savedServiceId) {
         throw new Error("Selected service not found.");
@@ -535,42 +538,49 @@ export default function CustomersScreen() {
   };
 
   /* ── Delete ── */
+  /* ── Delete customer ── */
+
   const handleDelete = (customer: Customer) => {
-    if (isHistorical) return;
-    Alert.alert(
-      `Delete ${customer.name}?`,
-      "This removes the customer from your list.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await removeCustomer(customer._id);
-              showToast("Customer deleted");
-              await loadCustomers();
-            } catch (err: any) {
-              Alert.alert(
-                "Couldn’t delete customer",
-                err.response?.data?.message ||
-                  err.message ||
-                  "Please try again.",
-              );
-            }
-          },
-        },
-      ],
-    );
+    if (isHistorical || deleting) return;
+
+    setDeleteTarget(customer);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+
+    try {
+      setDeleting(true);
+
+      await removeCustomer(deleteTarget._id);
+
+      setDeleteTarget(null);
+
+      // Show only active customers after deactivation.
+      setStatus("active");
+
+      showToast("Customer deleted successfully");
+
+      await loadCustomers();
+    } catch (err: any) {
+      console.log("DELETE CUSTOMER ERROR:", err.response?.data || err.message);
+
+      setDeleteTarget(null);
+
+      showToast(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not delete customer",
+      );
+    } finally {
+      setDeleting(false);
+    }
   };
 
   /* ── Switch back to the current month ── */
   const switchToCurrentMonth = async () => {
     try {
-      await 	storage.setItem(
-        "autoflow_selected_month",
-        getCurrentMonth(),
-      );
+      await storage.setItem("autoflow_selected_month", getCurrentMonth());
     } catch (err) {
       console.log("Unable to save selected month:", err);
     }
@@ -990,6 +1000,66 @@ export default function CustomersScreen() {
           </View>
         </View>
       ) : null}
+
+      {/* Delete Confirmation Modal */}
+
+      <Modal
+        visible={!!deleteTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      >
+        <View className="flex-1 items-center justify-center bg-black/50 px-6">
+          <View className="w-full max-w-sm rounded-3xl bg-white p-6">
+            <View className="mb-4 h-14 w-14 items-center justify-center rounded-full bg-red-50">
+              <Text className="text-2xl">🗑️</Text>
+            </View>
+
+            <Text className="text-xl font-extrabold text-slate-900">
+              Delete customer?
+            </Text>
+
+            <Text className="mt-2 text-sm leading-6 text-slate-500">
+              Are you sure you want to remove{" "}
+              <Text className="font-bold text-slate-800">
+                {deleteTarget?.name}
+              </Text>{" "}
+              from your active customer list?
+            </Text>
+
+            <Text className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+              Payment history will be preserved. You can still view this
+              customer under Inactive customers.
+            </Text>
+
+            <View className="mt-6 flex-row gap-3">
+              <Pressable
+                disabled={deleting}
+                onPress={() => setDeleteTarget(null)}
+                className="flex-1 items-center rounded-xl border border-slate-200 py-3.5"
+              >
+                <Text className="font-bold text-slate-700">Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                disabled={deleting}
+                onPress={confirmDelete}
+                className={`flex-1 items-center rounded-xl py-3.5 ${
+                  deleting ? "bg-red-300" : "bg-red-600"
+                }`}
+              >
+                {deleting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-bold text-white">Yes, Delete</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Add / Edit modal */}
       <Modal

@@ -10,6 +10,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, router } from "expo-router";
@@ -299,39 +300,59 @@ export default function PaymentsScreen() {
     }
   };
 
-  const togglePayment = (customer: PaymentCustomer) => {
-    if (customer.readOnly) {
-      Alert.alert("Past month", "Previous month payments are read-only.");
-      return;
-    }
+  
+const togglePayment = (customer: PaymentCustomer) => {
+  if (customer.readOnly) {
+    Alert.alert("Past month", "Previous month payments are read-only.");
+    return;
+  }
 
-    if (!customer.paymentId) {
-      Alert.alert(
-        "Month not activated",
-        "Activate this billing month from Home before updating payments.",
+  if (!customer.paymentId) {
+    Alert.alert(
+      "Month not activated",
+      "Activate this billing month from Home before updating payments.",
+    );
+    return;
+  }
+
+  if (customer.status === "Paid") {
+    const message = `${formatCurrency(customer.amount)} will no longer count as collected.`;
+
+    // Web / PWA confirmation
+    if (Platform.OS === "web") {
+      const confirmed = window.confirm(
+        `Move ${customer.name} back to pending?\n\n${message}`,
       );
+
+      if (confirmed) {
+        void runToggle(customer);
+      }
+
       return;
     }
 
-    // Marking as paid is one tap. Reverting asks first, since it undoes a collected payment.
-    if (customer.status === "Paid") {
-      Alert.alert(
-        `Move ${customer.name} back to pending?`,
-        `${formatCurrency(customer.amount)} will no longer count as collected.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Move to pending",
-            style: "destructive",
-            onPress: () => runToggle(customer),
+    // iOS / Android native confirmation
+    Alert.alert(
+      `Move ${customer.name} back to pending?`,
+      message,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Move to pending",
+          style: "destructive",
+          onPress: () => {
+            void runToggle(customer);
           },
-        ],
-      );
-      return;
-    }
+        },
+      ],
+    );
 
-    runToggle(customer);
-  };
+    return;
+  }
+
+  void runToggle(customer);
+};
+
 
   const updateDailyStatus = async (
     customer: PaymentCustomer,

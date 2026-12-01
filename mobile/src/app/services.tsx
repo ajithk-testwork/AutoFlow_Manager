@@ -205,7 +205,7 @@ export default function ServicesScreen() {
         return;
       }
 
-      const savedServiceId = await storage.getItem(key)("autoflow_service_id");
+      const savedServiceId = await storage.getItem("autoflow_service_id");
 
       const savedServiceExists = serviceList.some(
         (service) => service.id === savedServiceId,
@@ -223,7 +223,7 @@ export default function ServicesScreen() {
       console.log("Fetch services error:", err?.response?.data || err.message);
 
       if (err?.response?.status === 401 || err?.response?.status === 403) {
-        await storage.removeItem(key)("autoflow_token");
+        await storage.removeItem("autoflow_token");
         router.replace("/login");
         return;
       }
