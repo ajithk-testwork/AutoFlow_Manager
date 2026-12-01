@@ -442,15 +442,26 @@ export default function CustomersScreen() {
   };
 
   /* ── Welcome message (new customers only) ── */
+
   const handleWelcomeMessage = async (customer: Customer) => {
     if (isHistorical) return;
+
     if (
       customer.welcomeMessageEligible !== true ||
       customer.welcomeMessageSent !== false
     ) {
       return;
     }
+
     if (sendingWelcomeId) return;
+
+    // iPhone PWA: reserve a new window immediately during the button click.
+    // This helps avoid Safari popup blocking after API requests.
+    let whatsappWindow: Window | null = null;
+
+    if (Platform.OS === "web") {
+      whatsappWindow = window.open("about:blank", "_blank");
+    }
 
     try {
       setSendingWelcomeId(customer._id);
@@ -461,30 +472,20 @@ export default function CustomersScreen() {
         throw new Error("Selected service not found.");
       }
 
-      // Check service ID
-      console.log("CUSTOMER SERVICE ID:", customer.serviceId);
-      console.log("STORED SERVICE ID:", savedServiceId);
+      // Fetch the welcome template
+      const response = await api.get(
+        `/whatsapp-template/${savedServiceId}`,
+      );
 
-      // Fetch WhatsApp template
-      const response = await api.get(`/whatsapp-template/${savedServiceId}`);
-
-      // Check actual backend response
-      console.log("TEMPLATE API RESPONSE:", response.data);
-
-      // Support both direct response and nested data response
       const template =
         response.data?.welcomeTemplate ||
         response.data?.data?.welcomeTemplate ||
         "";
 
-      console.log("FINAL WELCOME TEMPLATE:", template);
-
       if (typeof template !== "string" || !template.trim()) {
-        Alert.alert(
-          "Welcome template missing",
-          "Template not found for this service. Please check Settings.",
+        throw new Error(
+          "Welcome template not found. Please check Settings.",
         );
-        return;
       }
 
       const message = template.replace(
@@ -492,50 +493,89 @@ export default function CustomersScreen() {
         customer.name || "Customer",
       );
 
-      const phone = customer.phone.replace(/\D/g, "");
-      const formattedPhone = phone.length === 10 ? `91${phone}` : phone;
+      // Validate and format phone number
+      const phone = String(customer.phone || "").replace(/\D/g, "");
 
-      if (formattedPhone.length < 10) {
-        Alert.alert(
-          "Invalid phone number",
-          "This customer’s phone number is invalid.",
-        );
-        return;
+      const formattedPhone =
+        phone.length === 10 ? `91${phone}` : phone;
+
+      if (!/^\d{10,15}$/.test(formattedPhone)) {
+        throw new Error("This customer's phone number is invalid.");
       }
 
       const whatsappUrl =
-        `https://wa.me/${formattedPhone}?text=` + encodeURIComponent(message);
+        `https://wa.me/${formattedPhone}?text=` +
+        encodeURIComponent(message);
 
-      await Linking.openURL(whatsappUrl);
+      if (Platform.OS === "web") {
+        // Update the backend before navigating away from the PWA.
+        await api.patch(`/${customer._id}/welcome-sent`, {
+          serviceId: savedServiceId,
+        });
 
-      await api.patch(`/${customer._id}/welcome-sent`, {
-        serviceId: savedServiceId,
-      });
+        setCustomers((previous) =>
+          previous.map((item) =>
+            item._id === customer._id
+              ? {
+                  ...item,
+                  welcomeMessageSent: true,
+                  welcomeMessageSentAt: new Date().toISOString(),
+                }
+              : item,
+          ),
+        );
 
-      setCustomers((previous) =>
-        previous.map((item) =>
-          item._id === customer._id
-            ? {
-                ...item,
-                welcomeMessageSent: true,
-                welcomeMessageSentAt: new Date().toISOString(),
-              }
-            : item,
-        ),
-      );
+        if (whatsappWindow && !whatsappWindow.closed) {
+          whatsappWindow.location.href = whatsappUrl;
+        } else {
+          // Fallback when Safari blocks the new window.
+          window.location.assign(whatsappUrl);
+        }
+      } else {
+        // Native iOS / Android
+        await Linking.openURL(whatsappUrl);
+
+        await api.patch(`/${customer._id}/welcome-sent`, {
+          serviceId: savedServiceId,
+        });
+
+        setCustomers((previous) =>
+          previous.map((item) =>
+            item._id === customer._id
+              ? {
+                  ...item,
+                  welcomeMessageSent: true,
+                  welcomeMessageSentAt: new Date().toISOString(),
+                }
+              : item,
+          ),
+        );
+      }
 
       showToast("WhatsApp opened. Press Send there.");
     } catch (err: any) {
-      console.log("WELCOME MESSAGE ERROR:", err.response?.data || err);
+      if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.close();
+      }
+
+      console.log(
+        "WELCOME MESSAGE ERROR:",
+        err.response?.data || err,
+      );
+
       Alert.alert(
         "Couldn’t open WhatsApp",
-        err.response?.data?.message || err.message || "Please try again.",
+        err.response?.data?.message ||
+          err.message ||
+          "Please try again.",
       );
+
       await loadCustomers();
     } finally {
       setSendingWelcomeId(null);
     }
   };
+
 
   /* ── Delete ── */
   /* ── Delete customer ── */

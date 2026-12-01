@@ -501,16 +501,29 @@ export default function PaymentsScreen() {
         );
         return;
       }
+      // Build the WhatsApp click-to-chat URL with the normalized international number.
+      const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 
-      const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-      await Linking.openURL(url);
-
-      // This tracker means WhatsApp was opened with a prefilled message; it does NOT
-      // confirm that the user pressed Send inside WhatsApp.
+      // Track that the prefilled WhatsApp chat was opened (not that Send was pressed).
       const trackerKey = `${monthForMessage}-${customer._id}-${type}`;
       const updatedTracker = { ...waTracker, [trackerKey]: true };
-      setWaTracker(updatedTracker);
       const safeMonth = monthForMessage.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
+
+      if (Platform.OS === "web") {
+        // On iPhone Home Screen PWA, async window.open can be blocked as a popup.
+        // Navigate the current PWA tab so iOS can hand off the wa.me link to WhatsApp.
+        setWaTracker(updatedTracker);
+        await storage.setItem(
+          `autoflow_waTracker_${safeMonth}`,
+          JSON.stringify(updatedTracker),
+        );
+        window.location.assign(whatsappUrl);
+        return;
+      }
+
+      // Native iOS / Android: open the WhatsApp universal link.
+      await Linking.openURL(whatsappUrl);
+      setWaTracker(updatedTracker);
       await storage.setItem(
         `autoflow_waTracker_${safeMonth}`,
         JSON.stringify(updatedTracker),
