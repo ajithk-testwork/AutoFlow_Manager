@@ -5,6 +5,7 @@ import EmployeeAttendance from "../models/EmployeeAttendance.js";
 import EmployeePayroll from "../models/EmployeePayroll.js";
 import Service from "../models/Service.js";
 
+// Verify service belongs to the logged-in tenant.
 const verifyService = (serviceId, tenantId) =>
   Service.findOne({
     _id: serviceId,
@@ -12,6 +13,7 @@ const verifyService = (serviceId, tenantId) =>
     isActive: true,
   });
 
+// Validate selected month.
 const parseMonth = (month) => {
   const match =
     typeof month === "string" ? month.match(/^(\d{4})-(\d{2})$/) : null;
@@ -41,13 +43,14 @@ const parseMonth = (month) => {
   };
 };
 
+// Get weekday without timezone issues.
 const getWeekday = (date) =>
   new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-US", {
     weekday: "long",
     timeZone: "UTC",
   });
 
-// Calculate individual employee payroll
+// Calculate individual employee payroll for selected month.
 const calculatePayroll = async ({
   employee,
   tenantId,
@@ -72,23 +75,29 @@ const calculatePayroll = async ({
   );
 
   const monthlySalary = Number(employee.monthlySalary) || 0;
+  const weeklyOffDays = Array.isArray(employee.weeklyOffDays)
+    ? employee.weeklyOffDays
+    : [];
+
   const dailySalary = monthlySalary / daysInMonth;
 
   let presentDays = 0;
   let absentDays = 0;
-  let weeklyOffDays = 0;
+  let weeklyOffCount = 0;
   let eligibleDays = 0;
 
   const absentDetails = [];
 
-  // Calculate the complete selected month.
-  // This allows December-added employees to appear in November payroll.
+  // Retroactive payroll:
+  // Include the complete selected month, even if the employee
+  // was added to the system in a later month.
   for (let day = 1; day <= daysInMonth; day++) {
     const date = `${month}-${String(day).padStart(2, "0")}`;
     const weekday = getWeekday(date);
 
-    if ((employee.weeklyOffDays || []).includes(weekday)) {
-      weeklyOffDays++;
+    // Weekly off days are excluded.
+    if (weeklyOffDays.includes(weekday)) {
+      weeklyOffCount++;
       continue;
     }
 
@@ -120,20 +129,23 @@ const calculatePayroll = async ({
     serviceId,
     employeeId: employee._id,
     month,
+
     monthlySalarySnapshot: monthlySalary,
     daysInMonth,
     dailySalary: Number(dailySalary.toFixed(2)),
+
     presentDays,
     absentDays,
-    weeklyOffDays,
+    weeklyOffDays: weeklyOffCount,
+    eligibleDays,
+
     totalDeduction,
     finalSalary,
     absentDetails,
-    eligibleDays,
   };
 };
 
-// GET /api/employee-payroll/monthly
+// GET /api/employee-payroll/monthly?serviceId=...&month=YYYY-MM
 export const getMonthlyPayroll = async (req, res) => {
   try {
     const tenantId = req.user.tenantId;
@@ -157,7 +169,8 @@ export const getMonthlyPayroll = async (req, res) => {
       });
     }
 
-    // Include all active employees regardless of joiningDate.
+    // Include all active employees.
+    // Do not filter by joiningDate.
     const employees = await Employee.find({
       tenantId,
       serviceId,
@@ -183,6 +196,8 @@ export const getMonthlyPayroll = async (req, res) => {
           month,
         }).lean();
 
+        // Saved payroll takes priority.
+        // Paid payroll snapshots are never replaced by preview values.
         return {
           employee: {
             _id: employee._id,
@@ -195,7 +210,7 @@ export const getMonthlyPayroll = async (req, res) => {
       }),
     );
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       month,
       count: payrolls.length,
@@ -236,6 +251,7 @@ export const generateMonthlyPayroll = async (req, res) => {
     }
 
     // Include all active employees for retroactive payroll.
+    // Joining date will not block previous-month payroll.
     const employeeFilter = {
       tenantId,
       serviceId,
@@ -253,7 +269,9 @@ export const generateMonthlyPayroll = async (req, res) => {
       employeeFilter._id = employeeId;
     }
 
-    const employees = await Employee.find(employeeFilter).lean();
+    const employees = await Employee.find(employeeFilter)
+      .sort({ name: 1 })
+      .lean();
 
     if (employeeId && employees.length === 0) {
       return res.status(404).json({
@@ -272,7 +290,7 @@ export const generateMonthlyPayroll = async (req, res) => {
         month,
       });
 
-      // Do not modify already-paid payroll.
+      // Never overwrite an already-paid payroll.
       if (existing?.status === "Paid") {
         results.push({
           employeeId: employee._id,
@@ -292,6 +310,7 @@ export const generateMonthlyPayroll = async (req, res) => {
         monthInfo,
       });
 
+      // Create or refresh only the selected month's Pending payroll.
       const payroll = await EmployeePayroll.findOneAndUpdate(
         {
           tenantId,
@@ -334,7 +353,7 @@ export const generateMonthlyPayroll = async (req, res) => {
       });
     }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       message: "Payroll generated successfully",
       count: results.length,
@@ -353,9 +372,19 @@ export const generateMonthlyPayroll = async (req, res) => {
 // PATCH /api/employee-payroll/:id/mark-paid
 export const markPayrollPaid = async (req, res) => {
   try {
+    const { id } = req.params;
+    const tenantId = req.user.tenantId;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payroll ID",
+      });
+    }
+
     const payroll = await EmployeePayroll.findOne({
-      _id: req.params.id,
-      tenantId: req.user.tenantId,
+      _id: id,
+      tenantId,
     });
 
     if (!payroll) {
@@ -377,7 +406,7 @@ export const markPayrollPaid = async (req, res) => {
 
     await payroll.save();
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       message: "Salary marked as paid",
       payroll,
