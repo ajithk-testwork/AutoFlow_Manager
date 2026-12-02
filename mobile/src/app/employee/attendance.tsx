@@ -22,6 +22,7 @@ import { storage } from "@/utils/storage";
 import {
   DailyAttendanceItem,
   fetchDailyAttendance,
+  fetchMonthlyAttendance,
   markEmployeeAttendance,
 } from "@/services/employeeService";
 
@@ -55,6 +56,18 @@ const displayDate = (value: string) =>
     year: "numeric",
   });
 
+const monthLabel = (value: string) =>
+  dateFromYMD(`${value}-01`).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+
+const shiftMonth = (value: string, offset: number) => {
+  const [year, month] = value.split("-").map(Number);
+  const date = new Date(year, month - 1 + offset, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+};
+
 export default function EmployeeAttendanceScreen() {
   const router = useRouter();
 
@@ -69,6 +82,12 @@ export default function EmployeeAttendanceScreen() {
 
   const [error, setError] = useState("");
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [monthlyRecords, setMonthlyRecords] = useState<any[]>([]);
+  const [selectedLeave, setSelectedLeave] = useState<any | null>(null);
 
   const [absentModalVisible, setAbsentModalVisible] = useState(false);
 
@@ -115,10 +134,23 @@ export default function EmployeeAttendanceScreen() {
     [],
   );
 
+  const loadMonthlyAttendance = useCallback(async (month: string) => {
+    try {
+      const savedServiceId = serviceId || await storage.getItem("autoflow_service_id");
+      if (!savedServiceId) return;
+      const response = await fetchMonthlyAttendance(savedServiceId, month);
+      setMonthlyRecords(response.attendance || []);
+    } catch (err: any) {
+      console.log("Monthly attendance error:", err.response?.data || err.message);
+      setMonthlyRecords([]);
+    }
+  }, [serviceId]);
+
   useFocusEffect(
     useCallback(() => {
       loadAttendance(selectedDate, true);
-    }, [loadAttendance, selectedDate]),
+      loadMonthlyAttendance(calendarMonth);
+    }, [loadAttendance, loadMonthlyAttendance, selectedDate, calendarMonth]),
   );
 
   const handleDateChange = (event: any, date?: Date) => {
@@ -128,7 +160,10 @@ export default function EmployeeAttendanceScreen() {
     }
 
     if (date) {
-      setSelectedDate(formatYMD(date));
+      const formatted = formatYMD(date);
+      setSelectedDate(formatted);
+      setCalendarMonth(formatted.slice(0, 7));
+      setSelectedLeave(null);
     }
 
     if (Platform.OS === "android") {
@@ -153,6 +188,7 @@ export default function EmployeeAttendanceScreen() {
       });
 
       await loadAttendance(selectedDate);
+      await loadMonthlyAttendance(calendarMonth);
 
       setAbsentModalVisible(false);
       setSelectedEmployee(null);
@@ -294,6 +330,117 @@ export default function EmployeeAttendanceScreen() {
                 )}
               </View>
             )}
+          </View>
+
+          {/* Month-wise attendance calendar */}
+          <View className="mt-5 rounded-2xl border border-slate-100 bg-white p-4">
+            <View className="mb-4 flex-row items-center justify-between">
+              <Pressable
+                onPress={() => {
+                  const next = shiftMonth(calendarMonth, -1);
+                  setCalendarMonth(next);
+                  loadMonthlyAttendance(next);
+                }}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
+                <Text className="text-lg font-bold text-slate-700">‹</Text>
+              </Pressable>
+              <Text className="text-base font-extrabold text-slate-900">
+                {monthLabel(calendarMonth)}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  const next = shiftMonth(calendarMonth, 1);
+                  const todayMonth = today().slice(0, 7);
+                  if (next > todayMonth) return;
+                  setCalendarMonth(next);
+                  loadMonthlyAttendance(next);
+                }}
+                disabled={calendarMonth >= today().slice(0, 7)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
+                <Text className="text-lg font-bold text-slate-700">›</Text>
+              </Pressable>
+            </View>
+
+            <View className="mb-2 flex-row">
+              {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
+                <Text key={`${day}-${index}`} className="w-[14.285%] text-center text-xs font-bold text-slate-400">
+                  {day}
+                </Text>
+              ))}
+            </View>
+
+            {(() => {
+              const [year, month] = calendarMonth.split("-").map(Number);
+              const firstWeekday = new Date(year, month - 1, 1).getDay();
+              const days = new Date(year, month, 0).getDate();
+              const cells = [
+                ...Array(firstWeekday).fill(null),
+                ...Array.from({ length: days }, (_, index) => index + 1),
+              ];
+              while (cells.length % 7) cells.push(null);
+
+              const recordsByDate = new Map(
+                monthlyRecords.map((record) => [record.date, record]),
+              );
+
+              return (
+                <View className="flex-row flex-wrap">
+                  {cells.map((day, index) => {
+                    if (!day) return <View key={`empty-${index}`} className="w-[14.285%] p-1" />;
+                    const date = `${calendarMonth}-${String(day).padStart(2, "0")}`;
+                    const record = recordsByDate.get(date);
+                    const isAbsent = record?.status === "Absent";
+                    const isPresent = record?.status === "Present";
+                    const isSelected = selectedDate === date;
+
+                    return (
+                      <Pressable
+                        key={date}
+                        onPress={() => {
+                          setSelectedDate(date);
+                          if (isAbsent) setSelectedLeave(record);
+                          else setSelectedLeave(null);
+                        }}
+                        className="w-[14.285%] p-1"
+                      >
+                        <View className={`h-9 items-center justify-center rounded-full ${
+                          isSelected ? "border-2 border-blue-600" :
+                          isAbsent ? "bg-red-100" :
+                          isPresent ? "bg-green-100" : "bg-slate-50"
+                        }`}>
+                          <Text className={`text-xs font-bold ${
+                            isAbsent ? "text-red-700" :
+                            isPresent ? "text-green-700" : "text-slate-700"
+                          }`}>{day}</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              );
+            })()}
+
+            <View className="mt-3 flex-row flex-wrap gap-3">
+              <Text className="text-xs font-medium text-green-700">● Present</Text>
+              <Text className="text-xs font-medium text-red-700">● Absent</Text>
+              <Text className="text-xs font-medium text-slate-500">○ Not marked / Weekly off</Text>
+            </View>
+
+            {selectedLeave ? (
+              <View className="mt-3 rounded-xl border border-red-100 bg-red-50 p-3">
+                <Text className="text-xs font-bold text-red-700">
+                  Leave · {displayDate(selectedLeave.date)}
+                </Text>
+                <Text className="mt-1 text-sm text-red-900">
+                  {selectedLeave.note || "No reason provided"}
+                </Text>
+                <Text className="mt-1 text-xs text-red-600">
+                  {selectedLeave.employeeId?.name || ""}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {/* Summary */}

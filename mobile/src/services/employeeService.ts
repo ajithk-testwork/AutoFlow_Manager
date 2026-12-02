@@ -94,6 +94,37 @@ export const markEmployeeAttendance = async (payload: {
   return response.data;
 };
 
+export type MonthlyAttendanceResponse = {
+  success: boolean;
+  month: string;
+  summary: {
+    present: number;
+    absent: number;
+  };
+  attendance: {
+    _id: string;
+    date: string;
+    status: "Present" | "Absent";
+    note: string;
+    employeeId: {
+      _id: string;
+      name: string;
+      phone?: string;
+    };
+  }[];
+};
+
+export const fetchMonthlyAttendance = async (
+  serviceId: string,
+  month: string,
+) => {
+  const response = await api.get("/employee-attendance/monthly", {
+    params: { serviceId, month },
+  });
+
+  return response.data as MonthlyAttendanceResponse;
+};
+
 export type EmployeePayrollItem = {
   employee: {
     _id: string;
@@ -112,6 +143,10 @@ export type EmployeePayrollItem = {
     finalSalary: number;
     status?: "Pending" | "Paid";
     paidAt?: string | null;
+    absentDetails?: {
+      date: string;
+      reason: string;
+    }[];
   };
   isGenerated: boolean;
   absentDetails?: {

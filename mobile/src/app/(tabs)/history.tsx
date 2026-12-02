@@ -113,9 +113,7 @@ export default function HistoryScreen() {
     try {
       setError("");
 
-      const savedServiceId = await 	storage.getItem(
-        "autoflow_service_id",
-      );
+      const savedServiceId = await storage.getItem("autoflow_service_id");
 
       if (!savedServiceId) {
         throw new Error("Please select a service first.");
@@ -403,7 +401,7 @@ export default function HistoryScreen() {
   // Make a month the active one across the app, then jump to Payments.
   const openMonthInPayments = async (month: string) => {
     try {
-      await 	storage.setItem("autoflow_selected_month", month);
+      await storage.setItem("autoflow_selected_month", month);
     } catch (err) {
       console.log("Unable to save selected month:", err);
     }
@@ -750,6 +748,20 @@ export default function HistoryScreen() {
                               ""
                             : payment.customerPhone || "";
 
+                          // Prefer the live customer fields, then fall back to
+                          // payment snapshots so deleted customers retain details.
+                          const customerDoorNumber = hasCustomer
+                            ? (customer as HistoryCustomer).doorNumber ||
+                              payment.customerDoorNumber ||
+                              ""
+                            : payment.customerDoorNumber || "";
+
+                          const customerVehicleName = hasCustomer
+                            ? (customer as HistoryCustomer).vehicleName ||
+                              payment.customerVehicleName ||
+                              ""
+                            : payment.customerVehicleName || "";
+
                           const paid = payment.status === "Paid";
 
                           return (
@@ -787,6 +799,28 @@ export default function HistoryScreen() {
                                   <Text className="mt-0.5 text-xs text-slate-500">
                                     {customerPhone}
                                   </Text>
+
+                                  {customerDoorNumber || customerVehicleName ? (
+                                    <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
+                                      {customerDoorNumber ? (
+                                        <Text
+                                          className="text-xs font-semibold text-slate-600"
+                                          numberOfLines={1}
+                                        >
+                                          Door: {customerDoorNumber}
+                                        </Text>
+                                      ) : null}
+
+                                      {customerVehicleName ? (
+                                        <Text
+                                          className="text-xs font-semibold text-blue-700"
+                                          numberOfLines={1}
+                                        >
+                                          Vehicle: {customerVehicleName}
+                                        </Text>
+                                      ) : null}
+                                    </View>
+                                  ) : null}
                                 </View>
 
                                 <View className="items-end">

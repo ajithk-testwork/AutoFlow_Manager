@@ -933,14 +933,26 @@ export default function PaymentsScreen() {
                             <Text className="mt-0.5 text-xs text-slate-500">
                               {customer.phone}
                             </Text>
-                            {customer.vehicleName ? (
-                              <Text
-                                className="mt-0.5 text-xs text-slate-400"
-                                numberOfLines={1}
-                              >
-                                {customer.vehicleName}
-                              </Text>
-                            ) : null}
+                            {/* Customer location and vehicle identifiers */}
+                            <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
+                              {customer.doorNumber ? (
+                                <Text
+                                  className="text-xs font-semibold text-slate-600"
+                                  numberOfLines={1}
+                                >
+                                  Door: {customer.doorNumber}
+                                </Text>
+                              ) : null}
+
+                              {customer.vehicleName ? (
+                                <Text
+                                  className="text-xs font-semibold text-blue-700"
+                                  numberOfLines={1}
+                                >
+                                  Vehicle: {customer.vehicleName}
+                                </Text>
+                              ) : null}
+                            </View>
                           </View>
 
                           <View className="items-end">

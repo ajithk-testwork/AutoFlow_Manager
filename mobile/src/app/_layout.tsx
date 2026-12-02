@@ -1,17 +1,28 @@
-import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from "expo-router";
-import "../global.css"
 
+import {
+  Stack,
+  ThemeProvider,
+  DarkTheme,
+  DefaultTheme,
+} from "expo-router";
+
+import "../global.css";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useColorScheme } from "react-native";
-
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+
+export const unstable_settings = {
+  initialRouteName: "index",
+};
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+      <ThemeProvider
+        value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
+      >
         <AnimatedSplashOverlay />
 
         <Stack
@@ -22,10 +33,8 @@ export default function RootLayout() {
             animationDuration: 250,
           }}
         >
-          {/* Initial route */}
           <Stack.Screen name="index" />
 
-          {/* Authentication */}
           <Stack.Screen
             name="login"
             options={{
@@ -34,22 +43,10 @@ export default function RootLayout() {
             }}
           />
 
-          <Stack.Screen
-            name="register"
-            options={{
-              animation: "slide_from_right",
-            }}
-          />
+          <Stack.Screen name="register" />
 
-          {/* Service selection */}
-          <Stack.Screen
-            name="services"
-            options={{
-              animation: "slide_from_right",
-            }}
-          />
+          <Stack.Screen name="services" />
 
-          {/* Main bottom tabs */}
           <Stack.Screen
             name="(tabs)"
             options={{
@@ -57,7 +54,6 @@ export default function RootLayout() {
             }}
           />
 
-          {/* Customer details - outside tabs */}
           <Stack.Screen
             name="customer/[id]"
             options={{
@@ -67,7 +63,6 @@ export default function RootLayout() {
             }}
           />
 
-          {/* Explore */}
           <Stack.Screen name="explore" />
         </Stack>
       </ThemeProvider>

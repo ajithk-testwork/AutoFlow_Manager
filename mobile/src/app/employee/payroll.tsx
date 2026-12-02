@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -64,15 +65,15 @@ export default function EmployeePayrollScreen() {
   const [payingId, setPayingId] = useState("");
 
   const [showMonthPicker, setShowMonthPicker] = useState(false);
-  const [pickerYear, setPickerYear] = useState(Number(currentMonth().slice(0, 4)));
+  const [pickerYear, setPickerYear] = useState(
+    Number(currentMonth().slice(0, 4)),
+  );
 
   const loadPayroll = useCallback(async (month: string, showLoader = false) => {
     try {
       if (showLoader) setLoading(true);
 
-      const savedServiceId = await storage.getItem(
-        "autoflow_service_id",
-      );
+      const savedServiceId = await storage.getItem("autoflow_service_id");
 
       if (!savedServiceId) {
         throw new Error("Please select a service first.");
@@ -137,6 +138,75 @@ export default function EmployeePayrollScreen() {
         },
       ],
     );
+  };
+
+  const handleSendAttendanceReport = async (item: EmployeePayrollItem) => {
+    // Remove spaces, hyphens and other non-digit characters.
+    let phone = String(item.employee.phone || "").replace(/\D/g, "");
+
+    if (phone.startsWith("0") && phone.length === 11) {
+      phone = phone.slice(1);
+    }
+
+    // Accept Indian 10-digit numbers or 91 + 10 digits.
+    const whatsappNumber =
+      phone.length === 10
+        ? `91${phone}`
+        : phone.length === 12 && phone.startsWith("91")
+          ? phone
+          : "";
+
+    if (!whatsappNumber) {
+      Alert.alert(
+        "Invalid WhatsApp number",
+        "Enter a valid 10-digit Indian mobile number, with or without +91.",
+      );
+      return;
+    }
+    const payroll = item.payroll;
+    const absentDetails = payroll.absentDetails || [];
+    const leaveLines = absentDetails.length
+      ? absentDetails
+          .map(
+            (leave) =>
+              `• ${formatLeaveDate(leave.date)}: ${leave.reason || "No reason provided"}`,
+          )
+          .join("\n")
+      : "No leave recorded.";
+
+    const workingDays = Math.max(
+      0,
+      Number(payroll.presentDays || 0) + Number(payroll.absentDays || 0),
+    );
+    const message = [
+      `Hi ${item.employee.name},`,
+      "",
+      `${formatMonth(selectedMonth)} - Attendance & Salary`,
+      "",
+      `Present: ${payroll.presentDays} Days`,
+      `Leave: ${payroll.absentDays} ${Number(payroll.absentDays) === 1 ? "Day" : "Days"}`,
+      `Weekly Off: ${payroll.weeklyOffDays} Days`,
+      "",
+      "Leave Details:",
+      leaveLines,
+      "",
+      `Monthly Salary: ${money(payroll.monthlySalarySnapshot)}`,
+      `Deduction: ${money(payroll.totalDeduction)}`,
+      `Final Salary: ${money(payroll.finalSalary)}`,
+      "",
+      "Thank you!",
+    ].join("\n");
+
+    const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(
+        "WhatsApp unavailable",
+        "Unable to open WhatsApp on this device.",
+      );
+    }
   };
 
   const handleMarkPaid = (item: EmployeePayrollItem) => {
@@ -222,7 +292,8 @@ export default function EmployeePayrollScreen() {
   const currentMonthValue = currentMonth();
   const selectedMonthValue = selectedMonth;
   const isFutureMonth = (monthIndex: number) =>
-    `${pickerYear}-${String(monthIndex + 1).padStart(2, "0")}` > currentMonthValue;
+    `${pickerYear}-${String(monthIndex + 1).padStart(2, "0")}` >
+    currentMonthValue;
 
   const changePickerYear = (direction: -1 | 1) => {
     setPickerYear((year) => year + direction);
@@ -249,7 +320,13 @@ export default function EmployeePayrollScreen() {
           {/* Header */}
           <View className="flex-row items-center">
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace("/(tabs)");
+                }
+              }}
               className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-white"
             >
               <Text className="text-xl text-slate-700">‹</Text>
@@ -308,9 +385,18 @@ export default function EmployeePayrollScreen() {
 
               <View className="flex-row flex-wrap">
                 {[
-                  "January", "February", "March", "April",
-                  "May", "June", "July", "August",
-                  "September", "October", "November", "December",
+                  "January",
+                  "February",
+                  "March",
+                  "April",
+                  "May",
+                  "June",
+                  "July",
+                  "August",
+                  "September",
+                  "October",
+                  "November",
+                  "December",
                 ].map((monthName, monthIndex) => {
                   const monthValue = `${pickerYear}-${String(monthIndex + 1).padStart(2, "0")}`;
                   const selected = monthValue === selectedMonthValue;
@@ -600,6 +686,16 @@ export default function EmployeePayrollScreen() {
                       </Text>
                     </View>
                   </View>
+
+                  {/* Send monthly attendance report */}
+                  <Pressable
+                    onPress={() => handleSendAttendanceReport(item)}
+                    className="mt-3 items-center rounded-xl border border-green-200 bg-green-50 py-3"
+                  >
+                    <Text className="font-bold text-green-700">
+                      Send Attendance Report on WhatsApp
+                    </Text>
+                  </Pressable>
 
                   {/* Payment status */}
                   {isPaid ? (
