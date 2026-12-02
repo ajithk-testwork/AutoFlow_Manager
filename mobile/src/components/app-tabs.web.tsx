@@ -9,6 +9,8 @@ import {
 
 import { Pressable, View, StyleSheet, Text } from "react-native";
 
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import {
   Home,
   Users,
@@ -24,15 +26,15 @@ type TabButtonProps = TabTriggerSlotProps & {
 };
 
 export default function AppTabs() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs>
       <TabSlot
         style={[
           styles.tabSlot,
           {
-            borderWidth: 0,
-            borderBottomWidth: 0,
-            outlineWidth: 0,
+            paddingBottom: 82 + Math.max(insets.bottom, 8),
           },
         ]}
       />
@@ -79,7 +81,7 @@ function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
     >
       <View style={[styles.tabButtonView, isFocused && styles.selectedTab]}>
         <Icon
-          size={19}
+          size={18}
           color={isFocused ? "#60A5FA" : "#94A3B8"}
           strokeWidth={2}
         />
@@ -87,7 +89,7 @@ function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.8}
+          minimumFontScale={0.75}
           style={[
             styles.tabLabel,
             { color: isFocused ? "#60A5FA" : "#CBD5E1" },
@@ -101,8 +103,18 @@ function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
 }
 
 function CustomTabList(props: TabListProps) {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View {...props} style={styles.tabListContainer}>
+    <View
+      {...props}
+      style={[
+        styles.tabListContainer,
+        {
+          paddingBottom: Math.max(insets.bottom, 10),
+        },
+      ]}
+    >
       <View style={styles.innerContainer}>{props.children}</View>
     </View>
   );
@@ -111,37 +123,30 @@ function CustomTabList(props: TabListProps) {
 const styles = StyleSheet.create({
   tabSlot: {
     flex: 1,
-    paddingBottom: 82,
-    borderWidth: 0,
     backgroundColor: "#FFFFFF",
+    borderWidth: 0,
   },
 
   tabListContainer: {
     position: "absolute",
-    bottom: 0,
     left: 0,
     right: 0,
+    bottom: 0,
     width: "100%",
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingTop: 8,
-    paddingBottom: 10,
     alignItems: "center",
     backgroundColor: "#FFFFFF",
-    borderWidth: 0,
-    borderTopWidth: 0,
-    shadowColor: "transparent",
-    shadowOpacity: 0,
-    shadowRadius: 0,
-    elevation: 0,
   },
+
   innerContainer: {
     width: "100%",
     maxWidth: 600,
     minHeight: 62,
     backgroundColor: "#17191D",
-    borderRadius: 28,
-    paddingHorizontal: 4,
-    paddingVertical: 6,
+    borderRadius: 24,
+    paddingHorizontal: 3,
+    paddingVertical: 5,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -156,10 +161,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 18,
-    paddingHorizontal: 1,
-    paddingVertical: 5,
-    gap: 4,
+    borderRadius: 16,
+    paddingHorizontal: 0,
+    paddingVertical: 4,
+    gap: 3,
   },
 
   selectedTab: {
@@ -167,10 +172,11 @@ const styles = StyleSheet.create({
   },
 
   tabLabel: {
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "600",
     textAlign: "center",
     flexShrink: 1,
+    includeFontPadding: false,
   },
 
   pressed: {

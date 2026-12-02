@@ -295,6 +295,16 @@ export const getMonthlyAttendance = async (req, res) => {
       filter.employeeId = employeeId;
     }
 
+    // Fetch only active employees in this tenant and service
+    const activeEmployees = await Employee.find({
+      tenantId,
+      serviceId,
+      isActive: true,
+    }).distinct("_id");
+
+    filter.employeeId = { $in: activeEmployees };
+
+    // Fetch attendance only for active employees
     const records = await EmployeeAttendance.find(filter)
       .populate("employeeId", "name phone monthlySalary weeklyOffDays")
       .sort({ date: 1 })

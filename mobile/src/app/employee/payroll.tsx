@@ -7,6 +7,7 @@ import {
   RefreshControl,
   ScrollView,
   Text,
+  Modal,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -62,6 +63,9 @@ export default function EmployeePayrollScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [showGenerateConfirm, setShowGenerateConfirm] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [feedbackError, setFeedbackError] = useState(false);
   const [payingId, setPayingId] = useState("");
 
   const [showMonthPicker, setShowMonthPicker] = useState(false);
@@ -108,36 +112,45 @@ export default function EmployeePayrollScreen() {
   );
 
   const handleGeneratePayroll = () => {
-    if (!serviceId) return;
+    if (!serviceId || payrolls.length === 0 || generating) return;
+    setFeedback("");
+    setFeedbackError(false);
+    setShowGenerateConfirm(true);
+  };
 
-    Alert.alert(
-      "Generate Payroll",
-      `Generate payroll for ${formatMonth(selectedMonth)}? Pending payrolls will be recalculated using the latest attendance. Already paid payrolls will remain unchanged.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Generate",
-          onPress: async () => {
-            try {
-              setGenerating(true);
+  const confirmGeneratePayroll = async () => {
+    if (!serviceId || generating) return;
 
-              await generateMonthlyPayroll(serviceId, selectedMonth);
+    try {
+      setGenerating(true);
+      setFeedback("");
+      setFeedbackError(false);
 
-              await loadPayroll(selectedMonth);
+      const result = await generateMonthlyPayroll(serviceId, selectedMonth);
 
-              Alert.alert("Success", "Payroll generated successfully.");
-            } catch (error: any) {
-              Alert.alert(
-                "Payroll Error",
-                error.response?.data?.message || "Unable to generate payroll.",
-              );
-            } finally {
-              setGenerating(false);
-            }
-          },
-        },
-      ],
-    );
+      if (result?.success === false) {
+        throw new Error(result.message || "Unable to generate payroll.");
+      }
+
+      await loadPayroll(selectedMonth);
+      setShowGenerateConfirm(false);
+      setFeedback("Payroll generated successfully.");
+    } catch (error: any) {
+      console.log(
+        "Generate payroll error:",
+        error.response?.data || error.message,
+      );
+
+      setFeedback(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to generate payroll. Please try again.",
+      );
+      setFeedbackError(true);
+      setShowGenerateConfirm(false);
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleSendAttendanceReport = async (item: EmployeePayrollItem) => {
@@ -490,6 +503,24 @@ export default function EmployeePayrollScreen() {
             </View>
           </View>
 
+          {feedback ? (
+            <View
+              className={`mt-4 rounded-xl border p-3 ${
+                feedbackError
+                  ? "border-red-200 bg-red-50"
+                  : "border-green-200 bg-green-50"
+              }`}
+            >
+              <Text
+                className={`text-sm font-semibold ${
+                  feedbackError ? "text-red-700" : "text-green-700"
+                }`}
+              >
+                {feedback}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Generate button */}
           <Pressable
             onPress={handleGeneratePayroll}
@@ -735,6 +766,54 @@ export default function EmployeePayrollScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Web and native compatible Generate confirmation */}
+      <Modal
+        visible={showGenerateConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!generating) setShowGenerateConfirm(false);
+        }}
+      >
+        <View className="flex-1 items-center justify-center bg-black/50 px-6">
+          <View className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <Text className="text-lg font-extrabold text-slate-900">
+              Generate Payroll?
+            </Text>
+
+            <Text className="mt-2 text-sm leading-6 text-slate-600">
+              Generate payroll for {formatMonth(selectedMonth)}? Pending
+              payrolls will be recalculated using the latest attendance.
+              Already paid payrolls will remain unchanged.
+            </Text>
+
+            <View className="mt-5 flex-row gap-3">
+              <Pressable
+                disabled={generating}
+                onPress={() => setShowGenerateConfirm(false)}
+                className="flex-1 items-center rounded-xl border border-slate-200 py-3"
+              >
+                <Text className="font-bold text-slate-700">Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                disabled={generating}
+                onPress={confirmGeneratePayroll}
+                className={`flex-1 items-center rounded-xl py-3 ${
+                  generating ? "bg-blue-300" : "bg-blue-600"
+                }`}
+              >
+                {generating ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-bold text-white">Generate</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
