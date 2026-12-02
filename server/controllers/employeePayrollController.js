@@ -71,7 +71,8 @@ const calculatePayroll = async ({
     attendance.map((record) => [record.date, record]),
   );
 
-  const dailySalary = Number(employee.monthlySalary) / daysInMonth;
+  const monthlySalary = Number(employee.monthlySalary) || 0;
+  const dailySalary = monthlySalary / daysInMonth;
 
   let presentDays = 0;
   let absentDays = 0;
@@ -80,16 +81,13 @@ const calculatePayroll = async ({
 
   const absentDetails = [];
 
-  const firstDate =
-    employee.joiningDate > startDate ? employee.joiningDate : startDate;
-
-  for (let day = Number(firstDate.slice(8, 10)); day <= daysInMonth; day++) {
+  // Calculate the complete selected month.
+  // This allows December-added employees to appear in November payroll.
+  for (let day = 1; day <= daysInMonth; day++) {
     const date = `${month}-${String(day).padStart(2, "0")}`;
-
     const weekday = getWeekday(date);
 
-    // Weekly off days are excluded from attendance and deduction.
-    if (employee.weeklyOffDays.includes(weekday)) {
+    if ((employee.weeklyOffDays || []).includes(weekday)) {
       weeklyOffDays++;
       continue;
     }
@@ -109,13 +107,12 @@ const calculatePayroll = async ({
     } else {
       presentDays++;
     }
-  } // IMPORTANT: Close the for loop here.
+  }
 
-  // Calculate deduction after completing the attendance loop.
   const totalDeduction = Number((dailySalary * absentDays).toFixed(2));
 
   const finalSalary = Number(
-    Math.max(0, employee.monthlySalary - totalDeduction).toFixed(2),
+    Math.max(0, monthlySalary - totalDeduction).toFixed(2),
   );
 
   return {
@@ -123,7 +120,7 @@ const calculatePayroll = async ({
     serviceId,
     employeeId: employee._id,
     month,
-    monthlySalarySnapshot: employee.monthlySalary,
+    monthlySalarySnapshot: monthlySalary,
     daysInMonth,
     dailySalary: Number(dailySalary.toFixed(2)),
     presentDays,
@@ -160,11 +157,11 @@ export const getMonthlyPayroll = async (req, res) => {
       });
     }
 
+    // Include all active employees regardless of joiningDate.
     const employees = await Employee.find({
       tenantId,
       serviceId,
       isActive: true,
-      joiningDate: { $lte: monthInfo.endDate },
     })
       .sort({ name: 1 })
       .lean();
@@ -186,7 +183,6 @@ export const getMonthlyPayroll = async (req, res) => {
           month,
         }).lean();
 
-        // Return saved payroll snapshot when available.
         return {
           employee: {
             _id: employee._id,
@@ -239,11 +235,11 @@ export const generateMonthlyPayroll = async (req, res) => {
       });
     }
 
+    // Include all active employees for retroactive payroll.
     const employeeFilter = {
       tenantId,
       serviceId,
       isActive: true,
-      joiningDate: { $lte: monthInfo.endDate },
     };
 
     if (employeeId) {
@@ -276,7 +272,7 @@ export const generateMonthlyPayroll = async (req, res) => {
         month,
       });
 
-      // Never overwrite an already-paid payroll.
+      // Do not modify already-paid payroll.
       if (existing?.status === "Paid") {
         results.push({
           employeeId: employee._id,

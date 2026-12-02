@@ -67,6 +67,9 @@ export default function EmployeePayrollScreen() {
   const [feedback, setFeedback] = useState("");
   const [feedbackError, setFeedbackError] = useState(false);
   const [payingId, setPayingId] = useState("");
+  const [showMarkPaidConfirm, setShowMarkPaidConfirm] = useState(false);
+  const [selectedPayrollItem, setSelectedPayrollItem] =
+    useState<EmployeePayrollItem | null>(null);
 
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(
@@ -233,35 +236,44 @@ export default function EmployeePayrollScreen() {
       return;
     }
 
-    Alert.alert(
-      "Confirm Salary Payment",
-      `Mark ${money(item.payroll.finalSalary)} as paid for ${item.employee.name}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Mark Paid",
-          onPress: async () => {
-            try {
-              setPayingId(payrollId);
+    if (item.payroll.status === "Paid") return;
 
-              await markEmployeePayrollPaid(payrollId);
+    setSelectedPayrollItem(item);
+    setShowMarkPaidConfirm(true);
+  };
 
-              await loadPayroll(selectedMonth);
+  const confirmMarkPaid = async () => {
+    const item = selectedPayrollItem;
+    const payrollId = item?.payroll._id;
 
-              Alert.alert("Success", "Salary marked as paid.");
-            } catch (error: any) {
-              Alert.alert(
-                "Payment Error",
-                error.response?.data?.message ||
-                  "Unable to mark salary as paid.",
-              );
-            } finally {
-              setPayingId("");
-            }
-          },
-        },
-      ],
-    );
+    if (!item || !payrollId || payingId) return;
+
+    try {
+      setPayingId(payrollId);
+
+      const result = await markEmployeePayrollPaid(payrollId);
+
+      if (result?.success === false) {
+        throw new Error(result.message || "Unable to mark salary as paid.");
+      }
+
+      setShowMarkPaidConfirm(false);
+      setSelectedPayrollItem(null);
+
+      await loadPayroll(selectedMonth);
+
+      setFeedback(`${item.employee.name}'s salary marked as paid.`);
+      setFeedbackError(false);
+    } catch (error: any) {
+      setFeedback(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to mark salary as paid. Please try again.",
+      );
+      setFeedbackError(true);
+    } finally {
+      setPayingId("");
+    }
   };
 
   const handleRefresh = async () => {
@@ -808,6 +820,60 @@ export default function EmployeePayrollScreen() {
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text className="font-bold text-white">Generate</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Web and native compatible Salary Paid confirmation */}
+      <Modal
+        visible={showMarkPaidConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!payingId) {
+            setShowMarkPaidConfirm(false);
+            setSelectedPayrollItem(null);
+          }
+        }}
+      >
+        <View className="flex-1 items-center justify-center bg-black/50 px-6">
+          <View className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <Text className="text-lg font-extrabold text-slate-900">
+              Confirm Salary Payment
+            </Text>
+
+            <Text className="mt-2 text-sm leading-6 text-slate-600">
+              {selectedPayrollItem
+                ? `Mark ${money(selectedPayrollItem.payroll.finalSalary)} as paid for ${selectedPayrollItem.employee.name} (${formatMonth(selectedMonth)})?`
+                : "Confirm this salary payment?"}
+            </Text>
+
+            <View className="mt-5 flex-row gap-3">
+              <Pressable
+                disabled={Boolean(payingId)}
+                onPress={() => {
+                  setShowMarkPaidConfirm(false);
+                  setSelectedPayrollItem(null);
+                }}
+                className="flex-1 items-center rounded-xl border border-slate-200 py-3"
+              >
+                <Text className="font-bold text-slate-700">Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                disabled={Boolean(payingId)}
+                onPress={confirmMarkPaid}
+                className={`flex-1 items-center rounded-xl py-3 ${
+                  payingId ? "bg-green-300" : "bg-green-600"
+                }`}
+              >
+                {payingId ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-bold text-white">Confirm Paid</Text>
                 )}
               </Pressable>
             </View>
