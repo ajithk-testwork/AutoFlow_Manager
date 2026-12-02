@@ -18,6 +18,7 @@ import {
   History,
   UserRound,
   Settings,
+  ChartNoAxesCombined,
 } from "lucide-react-native";
 
 type TabButtonProps = TabTriggerSlotProps & {
@@ -59,6 +60,10 @@ export default function AppTabs() {
 
           <TabTrigger name="employees" href="/(tabs)/employees" asChild>
             <TabButton label="Employees" Icon={UserRound} />
+          </TabTrigger>
+
+          <TabTrigger name="report" href="/(tabs)/report" asChild>
+            <TabButton label="Report" Icon={ChartNoAxesCombined} />
           </TabTrigger>
 
           <TabTrigger name="settings" href="/(tabs)/settings" asChild>

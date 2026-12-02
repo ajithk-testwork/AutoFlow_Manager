@@ -57,6 +57,8 @@ import {
   markPayrollPaid,
 } from "../controllers/employeePayrollController.js";
 
+import { saveMonthlyOtherExpenses, getMonthlyBusinessReport } from "../controllers/businessReportController.js";
+
 const cusRouter = express.Router();
 
 // AUTH ROUTES
@@ -123,8 +125,10 @@ cusRouter.post("/employee-payroll/generate", protect, generateMonthlyPayroll);
 
 cusRouter.patch("/employee-payroll/:id/mark-paid", protect, markPayrollPaid);
 
+/* ───────────────── BUSSINESS OVERVIE ROUTES ───────────── */
 
-
+cusRouter.get("/business-report/monthly", protect, getMonthlyBusinessReport);
+cusRouter.put("/business-report/expenses", protect, saveMonthlyOtherExpenses);
 
 // IMAGE UPLOAD
 
