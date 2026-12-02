@@ -103,6 +103,10 @@ export default function EmployeesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+  const [employeeToDeactivate, setEmployeeToDeactivate] =
+    useState<Employee | null>(null);
+  const [feedback, setFeedback] = useState("");
 
   const [error, setError] = useState("");
 
@@ -331,34 +335,47 @@ export default function EmployeesScreen() {
   /* -------------------- Deactivate Employee -------------------- */
 
   const handleDeactivate = (employee: Employee) => {
-    Alert.alert(
-      "Deactivate Employee",
-      `Are you sure you want to deactivate ${employee.name}? Their attendance and payroll history will be preserved.`,
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Deactivate",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deactivateEmployee(employee._id);
+    setFeedback("");
+    setEmployeeToDeactivate(employee);
+  };
 
-              await loadEmployees();
+  const confirmDeactivate = async () => {
+    if (!employeeToDeactivate?._id || deactivating) return;
 
-              Alert.alert("Success", "Employee deactivated successfully.");
-            } catch (err: any) {
-              Alert.alert(
-                "Error",
-                err.response?.data?.message || "Unable to deactivate employee.",
-              );
-            }
-          },
-        },
-      ],
-    );
+    const employee = employeeToDeactivate;
+
+    try {
+      setDeactivating(true);
+      setError("");
+
+      const result = await deactivateEmployee(employee._id);
+
+      if (result?.success === false) {
+        throw new Error(result.message || "Unable to deactivate employee.");
+      }
+
+      // Remove only from the active list. Backend preserves attendance/payroll.
+      setEmployees((current) =>
+        current.filter((item) => item._id !== employee._id),
+      );
+
+      setEmployeeToDeactivate(null);
+      setFeedback(`${employee.name} deactivated successfully.`);
+    } catch (err: any) {
+      console.log(
+        "Deactivate employee error:",
+        err.response?.data || err.message,
+      );
+
+      setEmployeeToDeactivate(null);
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to deactivate employee. Please try again.",
+      );
+    } finally {
+      setDeactivating(false);
+    }
   };
 
   /* -------------------- Refresh -------------------- */
@@ -472,6 +489,14 @@ export default function EmployeesScreen() {
               </Text>
             </View>
           </View>
+
+          {feedback ? (
+            <View className="mt-4 rounded-xl border border-green-200 bg-green-50 p-3">
+              <Text className="text-sm font-semibold text-green-700">
+                {feedback}
+              </Text>
+            </View>
+          ) : null}
 
           {/* Error Message */}
 
@@ -592,6 +617,55 @@ export default function EmployeesScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* ---------------- Deactivate Confirmation Modal ---------------- */}
+
+      <Modal
+        visible={Boolean(employeeToDeactivate)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deactivating) setEmployeeToDeactivate(null);
+        }}
+      >
+        <View className="flex-1 items-center justify-center bg-black/50 px-6">
+          <View className="w-full max-w-sm rounded-2xl bg-white p-5">
+            <Text className="text-lg font-extrabold text-slate-900">
+              Deactivate Employee?
+            </Text>
+
+            <Text className="mt-2 text-sm leading-6 text-slate-600">
+              Are you sure you want to deactivate{" "}
+              {employeeToDeactivate?.name}? Their attendance and payroll
+              history will be preserved.
+            </Text>
+
+            <View className="mt-5 flex-row gap-3">
+              <Pressable
+                disabled={deactivating}
+                onPress={() => setEmployeeToDeactivate(null)}
+                className="flex-1 items-center rounded-xl border border-slate-200 py-3"
+              >
+                <Text className="font-bold text-slate-700">Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                disabled={deactivating}
+                onPress={confirmDeactivate}
+                className={`flex-1 items-center rounded-xl py-3 ${
+                  deactivating ? "bg-red-300" : "bg-red-600"
+                }`}
+              >
+                {deactivating ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-bold text-white">Deactivate</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* ---------------- Add / Edit Modal ---------------- */}
 
