@@ -5,7 +5,7 @@ import Payment from "../models/Payment.js";
 import Employee from "../models/Employee.js";
 import EmployeePayroll from "../models/EmployeePayroll.js";
 import OtherExpense from "../models/OtherExpense.js";
-import Service from "../models/Service.js";    
+import Service from "../models/Service.js";
 
 // Validate YYYY-MM format
 const isValidMonth = (month) =>
@@ -135,9 +135,12 @@ export const getMonthlyBusinessReport = async (req, res) => {
     // 3. Find all existing customers.
     // Active and inactive customers are included.
     // Permanently deleted customers are excluded.
+
+    // Find only active customers, exactly matching Payments API.
     const existingCustomerIds = await Customer.distinct("_id", {
       tenantId,
       serviceId,
+      isActive: true,
     });
 
     // 4. Fetch monthly records

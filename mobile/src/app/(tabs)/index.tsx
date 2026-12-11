@@ -288,6 +288,7 @@ export default function DashboardScreen() {
   }, [serviceId]);
 
   /* ── Monthly customers + payments ── */
+
   const loadDashboard = useCallback(async () => {
     if (!serviceId || !selectedMonth) return;
 
@@ -295,17 +296,27 @@ export default function DashboardScreen() {
       setError("");
 
       const [customersResponse, paymentsResponse] = await Promise.all([
-        api.get("/getcustomer", { params: { serviceId } }),
-        api.get("/payments", { params: { month: selectedMonth, serviceId } }),
+        api.get("/getcustomer", {
+          params: { serviceId },
+        }),
+        api.get("/payments", {
+          params: {
+            month: selectedMonth,
+            serviceId,
+          },
+        }),
       ]);
 
+      // Get customer list safely
       const customers: Customer[] = Array.isArray(customersResponse.data)
         ? customersResponse.data
-        : [];
+        : Array.isArray(customersResponse.data?.customers)
+          ? customersResponse.data.customers
+          : [];
 
-      // Backend now returns { success, payments }; keep compatibility with
-      // the previous direct-array response.
+      // Support both array and object API responses
       const paymentResponseData = paymentsResponse.data;
+
       const receivedPayments: Payment[] = Array.isArray(paymentResponseData)
         ? paymentResponseData
         : Array.isArray(paymentResponseData?.payments)
@@ -314,76 +325,85 @@ export default function DashboardScreen() {
             ? paymentResponseData.data
             : [];
 
+      // Keep customer list for month activation and active customer count
       setAllCustomers(customers);
 
-      // Only active billing records belonging to customers that still exist
-      // should affect the Home dashboard. Cancelled and orphan payments are
-      // excluded, while valid Paid/Pending records remain unchanged.
+      // Build existing customer ID set
       const existingCustomerIds = new Set(
         customers.map((customer) => String(customer._id)),
       );
 
-      const payments = receivedPayments.filter((payment) => {
+      // Only valid Paid/Pending payments for existing active customers
+      const validPayments = receivedPayments.filter((payment) => {
         if (payment.status !== "Paid" && payment.status !== "Pending") {
           return false;
         }
 
-        const customerId =
+        const linkedCustomer =
           payment.customerId && typeof payment.customerId === "object"
-            ? payment.customerId._id
-            : payment.customerId;
+            ? payment.customerId
+            : null;
 
-        return Boolean(
-          customerId && existingCustomerIds.has(String(customerId)),
-        );
-      });
+        const customerId = linkedCustomer
+          ? linkedCustomer._id
+          : payment.customerId;
 
-      const paymentMap = new Map<string, Payment>();
+        if (!customerId) return false;
 
-      payments.forEach((payment) => {
-        const customerId =
-          payment.customerId && typeof payment.customerId === "object"
-            ? payment.customerId._id
-            : payment.customerId;
-
-        if (customerId) {
-          paymentMap.set(String(customerId), payment);
+        // Customer must still exist
+        if (!existingCustomerIds.has(String(customerId))) {
+          return false;
         }
+
+        // Match the Payments screen: inactive customers are excluded
+        if (linkedCustomer?.isActive === false) {
+          return false;
+        }
+
+        return true;
       });
 
-      const isMonthStarted = payments.length > 0;
+      // Build dashboard using selected month's payment records only.
+      // Do not add customers without a payment record to historical totals.
+      const mergedData: DashboardCustomer[] = validPayments.map((payment) => {
+        const linkedCustomer =
+          payment.customerId && typeof payment.customerId === "object"
+            ? payment.customerId
+            : null;
 
-      const mergedData: DashboardCustomer[] = customers.map((customer) => {
-        const payment = paymentMap.get(customer._id);
+        const customerId = linkedCustomer
+          ? linkedCustomer._id
+          : String(payment.customerId);
 
-        if (payment) {
-          return {
-            ...customer,
-            paymentId: payment._id,
-            status: payment.status,
-            paidDate: payment.paidDate || null,
-            dailyStatus: payment.dailyStatus || [],
-            missedDays: payment.missedDays || 0,
-            amount: Number(payment.amount) || 0,
-          };
+        // Use current customer data for display, but payment snapshot
+        // for the selected month's billing amount and status.
+        const customer = customers.find(
+          (item) => String(item._id) === String(customerId),
+        );
+
+        if (!customer) {
+          throw new Error(`Customer not found for payment ${payment._id}`);
         }
 
         return {
           ...customer,
-          paymentId: null,
-          status: "No Record",
-          paidDate: null,
-          dailyStatus: [],
-          missedDays: 0,
-          amount: Number(customer.monthlyAmount) || 0,
+          paymentId: payment._id,
+          status: payment.status,
+          paidDate: payment.paidDate || null,
+          dailyStatus: payment.dailyStatus || [],
+          missedDays: Number(payment.missedDays) || 0,
+          amount: Number(payment.amount) || 0,
         };
       });
 
       setDashboardData(mergedData);
     } catch (err: any) {
       console.log("Dashboard fetch error:", err.response?.data || err.message);
+
       setError(
-        err.response?.data?.message || "Unable to load monthly dashboard data.",
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to load monthly dashboard data.",
       );
     }
   }, [serviceId, selectedMonth]);

@@ -137,6 +137,7 @@ cusRouter.post("/upload", upload.single("image"), async (req, res) => {
     res.status(200).json({
       imageUrl: req.file.path,
     });
+    
   } catch (error) {
     console.log(error);
 
