@@ -20,7 +20,7 @@ const allowedOrigins = [
   "https://auto-flow-manager-88ow.vercel.app",
 
   // New mobile PWA deployment
-  "https://autoflowmanager-mobile-3r53-a43ogazz3-jgn.vercel.app",
+  "https://autoflowmanager-mobile-3r53-p8bwj5fb6-jgn.vercel.app",
 ];
 
 app.use(
